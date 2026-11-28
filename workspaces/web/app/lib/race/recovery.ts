@@ -2089,6 +2089,9 @@ function createTruck(
 		// the lane behind it to go by, rather than swing out across its way.
 		const at = on(0);
 		if (vacating && Math.hypot(at.x - home.x, at.y - home.y) < 2 * TRUCK.long) {
+			// (a car beside it it waits for only before it has moved: once it has
+			// started out into the lane, that car waits for it)
+			const onStand = Math.hypot(at.x - home.x, at.y - home.y) < 0.5;
 			const [cos, sin] = [Math.cos(at.angle), Math.sin(at.angle)];
 			for (const car of cars) {
 				if (car.retired || car.lane < LANE.in) continue;
@@ -2099,6 +2102,7 @@ function createTruck(
 				// ahead, pulling out of its box, say, which it would swing into)
 				if (car.speed >= 0.5 && fore > -32 && fore < TRUCK.long + 1 && side < 7) return 0;
 				if (
+					onStand &&
 					car.lane !== LANE.box &&
 					fore > -TRUCK.long - NOSE &&
 					fore < 2 * TRUCK.long + NOSE &&
