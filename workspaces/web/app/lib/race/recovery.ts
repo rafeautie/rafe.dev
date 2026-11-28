@@ -1228,6 +1228,8 @@ function createTruck(
 	/** When it last pulled out of the pits onto the track. */
 	let pulledOut = -Infinity;
 
+	/** How long it has been stopped backing up. */
+	let stalled = 0;
 	/** Its claim on the road ahead (occupancy.ts): a new one each time it takes a new way, and when it was made. */
 	let claimKey = 0;
 	let claimSince = 0;
@@ -2001,15 +2003,14 @@ function createTruck(
 			const side = (py - back.y) * cos - (px - back.x) * sin;
 			return behind > -1 && behind < room + NOSE && Math.abs(side) < TRUCK.wide + wide;
 		};
-		const stuck =
-			yard.trucks.some(
-				(other) =>
-					other !== truck &&
-					[0, 0.5, 1].some((t) => {
-						const far = 0.5 + t * room;
-						return onTruck(other, back.x - cos * far, back.y - sin * far, SHY_TRUCK + 0.5);
-					})
-			);
+		const stuck = yard.trucks.some(
+			(other) =>
+				other !== truck &&
+				[0, 0.5, 1].some((t) => {
+					const far = 0.5 + t * room;
+					return onTruck(other, back.x - cos * far, back.y - sin * far, SHY_TRUCK + 0.5);
+				})
+		);
 		const hemmed = stuck || !guard(swept(-1));
 		waited = hemmed ? waited + dt : 0;
 		return hemmed ? 0 : Infinity;
@@ -2398,7 +2399,14 @@ function createTruck(
 					since: 0,
 					boxes: [
 						body,
-						{ x: at.x, y: at.y, angle: target.body.getAngle(), long: NOSE + 0.3, wide: FLANK + 0.3, at: 0 },
+						{
+							x: at.x,
+							y: at.y,
+							angle: target.body.getAngle(),
+							long: NOSE + 0.3,
+							wide: FLANK + 0.3,
+							at: 0
+						},
 						{
 							x: (at.x + pivot.x) / 2,
 							y: (at.y + pivot.y) / 2,
@@ -2410,7 +2418,8 @@ function createTruck(
 					]
 				});
 			}
-			const moving = stage === 'out' || stage === 'approach' || stage === 'haul' || stage === 'home';
+			const moving =
+				stage === 'out' || stage === 'approach' || stage === 'haul' || stage === 'home';
 			const path = stage === 'held' ? heldWay : moving ? way : null;
 			if (path) {
 				const from = stage === 'held' ? 0 : gone;
@@ -2505,11 +2514,18 @@ function createTruck(
 			} else if (stage === 'approach') {
 				// one knocked on since the truck set out for it is set out for again
 				if (moved()) approach(REJOIN);
-				if ((globalThis as any).DBG && pace < 0.05 && Math.round(now * 60) % 60 === 0) console.log('DBG', now.toFixed(1), index, 'allow', allowance, 'pit', pitTraffic(), 'swept', swept(1), 'back', backing, 'left', (way!.length - gone).toFixed(1), 'segs', segments.length, 'wreck', wreck ? cars.indexOf(wreck) : -1);
 				const done = backing
 					? backUp(dt, Math.min(allowed(BACK_BRAKE), rearTraffic(dt)))
 					: advance(dt, Math.min(allowed(BRAKE), pitTraffic()), truck.towed ? HAUL : PULL);
-				if (done) {
+				// Backing up into a car that is there before it, and is staying
+				// (one come out of the pits behind it, say): it goes on round for
+				// the wreck instead, as the road is the car's.
+				stalled = backing && pace < 0.1 ? stalled + dt : 0;
+				if (backing && stalled > BACK_PATIENCE) {
+					noBackUntil = time + 20;
+					stalled = 0;
+					approach();
+				} else if (done) {
 					if (segments.length) begin();
 					else craneAt('lift');
 				} else if (!segments.length && way!.length - gone < READY) {

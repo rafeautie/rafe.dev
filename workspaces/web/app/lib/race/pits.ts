@@ -2,15 +2,7 @@ import { fuelled, planStop, type Plan } from './crew';
 import { ROSTER } from './roster';
 import { HALF_LANE, RING, TRUCK, curve, serviceFor, type Route } from './service';
 import type { Car, Flag, Rules } from './sim';
-import {
-	HALF_CAR,
-	HALF_CORRIDOR,
-	MAX_OFFSET,
-	NOSE,
-	clamp,
-	type Track,
-	type TrackId
-} from './track';
+import { HALF_CORRIDOR, MAX_OFFSET, clamp, type Track, type TrackId } from './track';
 
 // The pits. Beside the start line a lane runs along the infield side of the
 // wall, with a way in from the track at one end and a way out at the other.
@@ -419,7 +411,6 @@ const EXIT = 0.95;
 const CRAWL = 7;
 /** How far behind another car in the lane one stops, and behind the middle of a truck, which is long; nearer than this, two cars are level. */
 const KEEP = 6;
-const KEEP_TRUCK = 10.5;
 /**
  * A car in the pits further than this (m) to one side of another's way is
  * out of it, and is passed, not queued behind: one turning into its box, or
@@ -435,10 +426,6 @@ const behind = (speed: number, space: number, keep: number) =>
 /** A car on the track no further than this from the inside, just past where the way out joins it, is in the way of one coming out. */
 const JOINED = 2.5;
 const LEVEL = 3;
-/** Along a truck's sides, the points of its outline a car in the pits keeps clear of, as shares of its half-length. */
-const OUTLINE_FORE = [-1, -0.6, -0.2, 0.2, 0.6, 1];
-/** On its way out, a car stops this far short of joining the track with a tow truck across where it joins. */
-const SHORT = 8;
 /** A car looks for a gap on the track from this far before the end of the lane. Held there this long, it goes whoever is coming. */
 const LOOK = 12;
 const PATIENCE = 8;
@@ -750,7 +737,7 @@ export function createPits(
 	 * it, or just past. It waits for one coming to go by unless it can be up to
 	 * the lane's limit before that one is on it, so that it never has to brake.
 	 */
-	function free(car: Car, crew: Crew, lorries: Lorry[]) {
+	function free(car: Car, crew: Crew) {
 		const up = rules.limit / PULL_AWAY;
 		for (const other of cars) {
 			if (other === car || !moving(other)) continue;
@@ -761,14 +748,8 @@ export function createPits(
 			const gap = aheadOf(car, other, cars.indexOf(other) < cars.indexOf(car));
 			if (gap > -room && gap < 7) return false;
 		}
-		// nor with a truck across the way it pulls out along, or beside it
-		if (clearOfTrucks(car, crew) < Infinity) return false;
-		return lorries.every((lorry) => {
-			const gap = aheadOf(car, lorry);
-			// one stopped behind is waiting for this very car to go (one alongside is
-			// across its way, and kept clear of above)
-			return gap <= -22 || gap >= KEEP_TRUCK || (gap < 0 && lorry.speed < 0.5);
-		});
+		// nor into a tow truck, or a way one is to take, that it gives way to (occupancy.ts)
+		return !roadLimit || roadLimit(cars.indexOf(car)) >= rules.limit;
 	}
 
 	/** How long a car will take from where it is to the end of its way out, if nothing holds it up. */
@@ -815,10 +796,6 @@ export function createPits(
 		for (const other of cars) {
 			if (other.retired && here(other.sample, other.across)) return true;
 		}
-		for (const truck of race.trucks) {
-			if (!truck.busy || Math.abs(truck.speed) >= 6) continue;
-			if (here(truck.sample, truck.across)) return true;
-		}
 		return false;
 	}
 
@@ -835,14 +812,6 @@ export function createPits(
 			// how far past where it joins the other will be by then
 			const past = other.speed * arrives - short;
 			if (past > -(6 + Math.max(0, other.speed - 16) * 1.2) && past < 8) return false;
-		}
-		// nor a tow truck coming by on the track, which is a good deal longer than a car, and slower to stop
-		for (const truck of race.trucks) {
-			if (!truck.busy || truck.across < -HALF_CORRIDOR) continue;
-			const short = along(truck.sample, lane.merge);
-			if (short < -25 || short > 160) continue;
-			const past = truck.speed * arrives - short;
-			if (past > -(10 + truck.speed * 0.5) && past < 22) return false;
 		}
 		return true;
 	}
@@ -884,7 +853,7 @@ export function createPits(
 	}
 
 	/** One step of a car that is off the track: down the lane, into its box, out again. */
-	function ride(car: Car, crew: Crew, time: number, dt: number, lorries: Lorry[]) {
+	function ride(car: Car, crew: Crew, time: number, dt: number) {
 		const rail = crew.rail!;
 		let target = rules.limit;
 		let pull = PULL_AWAY;
@@ -900,7 +869,7 @@ export function createPits(
 				const share = fuelled(crew.job, time - crew.since);
 				car.fuel = Math.min(rules.tank, crew.start + crew.add * share);
 			}
-			if (time >= crew.until && free(car, crew, lorries)) {
+			if (time >= crew.until && free(car, crew)) {
 				if (crew.tyres) car.wear = 0;
 				car.lane = LANE.out;
 				race.note(car, { kind: 'away', seconds: time - crew.since, slow: crew.slow });
@@ -961,22 +930,10 @@ export function createPits(
 					}
 				}
 			}
-			for (const lorry of lorries) {
-				const space = aheadOf(car, lorry);
-				if (space > 0 && space < 28) {
-					target = Math.min(target, behind(lorry.speed, space, KEEP_TRUCK));
-				}
-			}
-			// Nor into any part of a truck that is across its way: a car in the
-			// pits is on rails, and nothing else would stop it going through one.
-			target = Math.min(target, clearOfTrucks(car, crew));
+			// Nor into a tow truck, nor into the way one is taking that it gives
+			// way to: a car in the pits is on rails, and nothing else would stop
+			// it going through one (occupancy.ts).
 			if (roadLimit) target = Math.min(target, roadLimit(cars.indexOf(car)));
-			// On the way out, it does not join the track into the side of a tow
-			// truck that is out there across where it joins: it stops short until
-			// the truck has gone on.
-			const left = rail.length - crew.s;
-			if (car.lane === LANE.out && truckAtJoin(car, left))
-				target = Math.min(target, behind(0, left, SHORT));
 		}
 		crew.v = Math.max(0, crew.v + clamp(target - crew.v, -brake * dt, pull * dt));
 		crew.s = Math.min(rail.length, crew.s + crew.v * dt);
@@ -1007,81 +964,19 @@ export function createPits(
 		}
 	}
 
-	/**
-	 * Whether a tow truck out on the track is in the way of a car joining it
-	 * `left` metres from now: on the inside, with some of it within a few
-	 * metres of where the way out joins, or about to be.
-	 */
-	function truckAtJoin(car: Car, left: number) {
-		if (left > SHORT + 30) return false;
-		return race.trucks.some((truck) => {
-			if (!truck.busy || truck.across < -HALF_CORRIDOR + 0.5 || truck.across > 1) return false;
-			// (one whose front is behind this car already is waiting for it to go on)
-			if (along(car.sample, truck.sample) + TRUCK.long - TRUCK.axle < -NOSE) return false;
-			// how far past the join its front bumper is, and its back
-			const front = along(lane.merge, truck.sample) + TRUCK.long - TRUCK.axle;
-			const back = front - 2 * TRUCK.long;
-			return front > -4 - truck.speed && back < 6;
-		});
-	}
-
-	/**
-	 * How fast a car in the pits may go and still stop short of any part of a
-	 * tow truck that is across the way it is on: the truck's outline, all
-	 * round, as it is now. (One going the same way is followed at its speed.)
-	 */
-	function clearOfTrucks(car: Car, crew: Crew) {
-		let most = Infinity;
-		for (const truck of race.trucks) {
-			// (one standing in the yard is off to the side of the lane)
-			if (!truck.busy || Math.hypot(truck.x - car.x, truck.y - car.y) > 32) continue;
-			const [cos, sin] = [Math.cos(truck.angle), Math.sin(truck.angle)];
-			const heading = Math.atan2(car.body.getLinearVelocity().y, car.body.getLinearVelocity().x);
-			const together = Math.cos(truck.angle - heading) > 0.7 ? Math.max(0, truck.speed) : 0;
-			for (const fore of OUTLINE_FORE) {
-				for (const side of [-1, 1]) {
-					const [f, w] = [fore * (TRUCK.long + 0.3), side * (TRUCK.wide + 0.3)];
-					const [px, py] = [truck.x + cos * f - sin * w, truck.y + sin * f + cos * w];
-					const { space, side: off } = onTheWay(crew, px, py);
-					if (off > HALF_CAR + 0.25 || space < -1) continue;
-					// its nose is this far short of that part of the truck
-					most = Math.min(most, space < NOSE + 0.6 ? 0 : behind(together, space, NOSE + 1));
-				}
-			}
-		}
-		return most;
-	}
-
-	/** A truck that is in the lane, or crossing it, as the cars there see it. */
-	type Lorry = { x: number; y: number; sample: number; speed: number };
-	function inTheLane(): Lorry[] {
-		const found: Lorry[] = [];
-		for (const truck of race.trucks) {
-			if (!truck.busy) continue;
-			// where it is by its own count: off the track it may be as near another stretch of it as its own
-			const { sample, across } = truck;
-			// in the lane, on its way through the wall, or in among the boxes
-			if (across < -HALF_CORRIDOR + 0.5 && across > -BOX_ACROSS - 1.5) {
-				found.push({
-					x: truck.x,
-					y: truck.y,
-					sample,
-					speed: Math.max(0, truck.speed)
-				});
-			}
-		}
-		return found;
-	}
-
 	return {
 		lane,
 
 		/** The cars on their way through the pits, each on its rail, as parties to the shared picture of the road (occupancy.ts). */
 		rails() {
-			const out: { car: number; speed: number; rail: { x: number[]; y: number[]; along: number[]; s: number } }[] = [];
+			const out: {
+				car: number;
+				speed: number;
+				rail: { x: number[]; y: number[]; along: number[]; s: number };
+			}[] = [];
 			cars.forEach((car, index) => {
 				const crew = crews[index];
-				if (car.retired || !crew.rail || car.lane === LANE.box) return;
+				if (car.retired || !crew.rail) return;
 				const { x, y, along } = crew.rail;
 				out.push({ car: index, speed: crew.v, rail: { x, y, along, s: crew.s } });
 			});
@@ -1148,11 +1043,10 @@ export function createPits(
 		step(time: number, started: boolean, dt: number) {
 			if (!on) return;
 			const flag = race.flag();
-			const lorries = cars.some((car) => car.lane >= LANE.in) ? inTheLane() : [];
 			cars.forEach((car, index) => {
 				const crew = crews[index];
 				if (car.retired) return;
-				if (car.lane >= LANE.in) return ride(car, crew, time, dt, lorries);
+				if (car.lane >= LANE.in) return ride(car, crew, time, dt);
 				if (car.finishTime || !started) return;
 				if (car.fuel <= 0 && Math.abs(car.speed) < DRY) {
 					car.lane = LANE.racing;

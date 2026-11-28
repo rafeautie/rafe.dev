@@ -1086,7 +1086,10 @@ export function createRace(
 							shifted = Math.abs(there - laneTarget) > 0.05;
 							laneTarget = there;
 						}
-						limit = Math.min(limit, Math.sqrt(GO_BY ** 2 + (QUEUE_BRAKE / 2) * Math.max(0, zone.d0 - PAST)));
+						limit = Math.min(
+							limit,
+							Math.sqrt(GO_BY ** 2 + (QUEUE_BRAKE / 2) * Math.max(0, zone.d0 - PAST))
+						);
 					} else {
 						limit = Math.min(
 							limit,
