@@ -15,6 +15,7 @@ import {
 } from './service';
 import type { Car } from './sim';
 import {
+	HALF_CAR,
 	HALF_CORRIDOR,
 	HALF_ROAD,
 	NOSE,
@@ -111,6 +112,9 @@ const READY = 12;
 const SHY_TRUCK = 0.3;
 /** Within this far (m) of where it stops to lift a wreck, it is pulling up there, and has the road there closed off for it. */
 const PULLING_UP = 40;
+/** Following a car in its way, looking this far on (m) and keeping this far behind it (m). */
+const FOLLOW_LOOK = 40;
+const FOLLOW_GAP = 3;
 /** Easing over for cars stopped beside its way: looking this far on along it (m), giving them this much room (m) beyond its side, by no more than this (m), and moving over no faster than this (m/s). */
 const DODGE_LOOK = 30;
 const DODGE_ROOM = 0.35;
@@ -1203,6 +1207,29 @@ function createTruck(
 		}
 		if (left < 0 && right > 0) return 0;
 		return clamp(left + right, -DODGE_MOST, DODGE_MOST);
+	}
+
+	/**
+	 * Behind a car in its way, going the same way (one on its way into the
+	 * pits along the infield side, say): no faster than lets it stop behind
+	 * it with room to spare, at what that car is doing, as any driver follows
+	 * another.
+	 */
+	function following() {
+		if (!way) return Infinity;
+		let limit = Infinity;
+		const here = body.getPosition();
+		for (const car of cars) {
+			if (car.retired || car.towed) continue;
+			if (Math.hypot(car.x - here.x, car.y - here.y) > FOLLOW_LOOK + TRUCK.long) continue;
+			const [far, side] = onWay(car.x, car.y);
+			const ahead = far - gone - (TRUCK.long - TRUCK.axle) - NOSE;
+			if (far <= gone || ahead > FOLLOW_LOOK) continue;
+			if (Math.abs(side - wide(at) - dodge) > TRUCK.wide + HALF_CAR + 0.2) continue;
+			const room = Math.max(0, ahead - FOLLOW_GAP);
+			limit = Math.min(limit, Math.sqrt(Math.max(0, car.speed) ** 2 + 2 * BRAKE * room));
+		}
+		return limit;
 	}
 
 	/** How long it has been stopped backing up. */
@@ -2410,7 +2437,7 @@ function createTruck(
 				move(body, standing.x, standing.y, standing.angle, dt);
 			} else standing = null;
 			if (stage === 'out') {
-				if (advance(dt, Math.min(allowed(BRAKE), pitTraffic()))) {
+				if (advance(dt, Math.min(allowed(BRAKE), following(), pitTraffic()))) {
 					stage = 'held';
 					timer = 0;
 					// the way out onto the track it will take, claimed as it waits to
@@ -2436,7 +2463,11 @@ function createTruck(
 				if (moved()) approach(REJOIN);
 				const done = backing
 					? backUp(dt, Math.min(allowed(BACK_BRAKE), rearTraffic(dt)))
-					: advance(dt, Math.min(allowed(BRAKE), pitTraffic()), truck.towed ? HAUL : PULL);
+					: advance(
+							dt,
+							Math.min(allowed(BRAKE), following(), pitTraffic()),
+							truck.towed ? HAUL : PULL
+						);
 				// Backing up into a car that is there before it, and is staying
 				// (one come out of the pits behind it, say): it goes on round for
 				// the wreck instead, as the road is the car's.
@@ -2466,9 +2497,9 @@ function createTruck(
 			} else if (stage === 'lift' || stage === 'drop') {
 				work(dt);
 			} else if (stage === 'haul') {
-				if (advance(dt, Math.min(allowed(BRAKE), pitTraffic()), HAUL)) craneAt('drop');
+				if (advance(dt, Math.min(allowed(BRAKE), following(), pitTraffic()), HAUL)) craneAt('drop');
 			} else if (stage === 'home') {
-				if (advance(dt, Math.min(allowed(BRAKE), pitTraffic()))) stage = 'park';
+				if (advance(dt, Math.min(allowed(BRAKE), following(), pitTraffic()))) stage = 'park';
 			} else if (stage === 'park') {
 				// The way home ends with its front axle where it should be, but
 				// one that turned in off the lane short of its spot has its back

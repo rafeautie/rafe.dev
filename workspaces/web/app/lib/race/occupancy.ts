@@ -180,9 +180,11 @@ export function createOccupancy(track: Track) {
 				let decision = decided.get(id);
 				const stops = party.speed ** 2 / (2 * YIELD_BRAKE) - YIELD_SLACK <= d - SHORT;
 				const queued = yielding.some((other) => overlapping(other, party));
-				// One already on the truck's way just ahead of it is in front of
-				// the truck, which follows it: it cannot give way by stopping there.
-				const ahead = d <= 0 && box <= 1;
+				// One already level with the truck's way (just ahead of the truck, or
+				// beside where it is going) cannot give way to it by stopping there:
+				// it goes on, and the truck follows it, or goes by it as close as it
+				// can, which it makes sure of itself.
+				const ahead = d <= 0;
 				if (ahead) {
 					decision = { yields: false, box };
 					decided.set(id, decision);
