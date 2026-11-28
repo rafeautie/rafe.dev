@@ -1,4 +1,5 @@
 import { PolygonShape, type Contact, type World } from 'planck';
+import { FIT } from './occupancy';
 import { LANE, pitsFor } from './pits';
 import {
 	KERBSIDE,
@@ -83,6 +84,8 @@ const DRIFT = 14;
 const STRAIGHT_ON = 8;
 /** The furthest to one side the truck pulls up beside a wreck, middle to middle, and how near the wall it will go if it has to. */
 const PASS = 4;
+/** The gap (m) a truck at work tries to leave the field beside it and the wreck: a car's width with room either side (occupancy.ts). */
+const WORK_GAP = FIT;
 const EDGE = 5.4;
 /** How much room it leaves between its tyres and a wreck it pulls up beside. */
 const GAP = 0.5;
@@ -308,15 +311,39 @@ function spread(track: Track, car: Car) {
 const clearance = (track: Track, car: Car) => spread(track, car) + TRUCK_HALF + GAP;
 
 /**
- * Where across the track the truck pulls up beside a wreck: far enough to
- * one side of it to clear it, the way it is lying, and on the tarmac if
- * there is room for that either side of it. If there is not, it goes the
- * side that takes it least far onto the verge, and as far as it has to.
+ * Where across the track the truck pulls up beside a wreck, as a real one
+ * does: where its crane reaches the wreck, clear of it the way it is lying,
+ * and where what it and the wreck take up while it works, with the crane
+ * swinging the wreck across between them, leaves the field a gap to get by
+ * in. Of the places that do, it takes the one in its own lane if it can,
+ * and otherwise the one it has least far to go across for. Where none
+ * leaves a gap (a wreck in the middle of a narrow road), the one that leaves
+ * the most: the field stops short of it and waits.
  */
-function beside(track: Track, car: Car) {
+export function beside(track: Track, car: Car) {
+	const across = car.across;
+	const spreads = spread(track, car);
 	const clear = Math.min(PASS, clearance(track, car));
-	const sides = [car.across - clear, car.across + clear].sort((a, b) => Math.abs(a) - Math.abs(b));
-	return clamp(sides[0], -EDGE, EDGE);
+	const most = REACH - 1.5;
+	const candidates = [NEARSIDE, across - clear, across + clear, across - most, across + most].map(
+		(a) => clamp(a, -EDGE, EDGE)
+	);
+	let best = candidates[1];
+	let bestCost = Infinity;
+	for (const a of candidates) {
+		const off = Math.abs(a - across);
+		// (too near to clear it, or too far for the crane)
+		if (off < clear - 0.05 || off > most + 0.05) continue;
+		const lo = Math.min(a - TRUCK_HALF, across - spreads);
+		const hi = Math.max(a + TRUCK_HALF, across + spreads);
+		const gap = Math.max(lo + HALF_ROAD, HALF_ROAD - hi);
+		const cost =
+			(gap >= WORK_GAP ? 0 : 1000 - gap * 10) +
+			Math.abs(a - NEARSIDE) +
+			Math.max(0, Math.abs(a) + TRUCK_HALF - HALF_ROAD) * 4;
+		if (cost < bestCost) [best, bestCost] = [a, cost];
+	}
+	return best;
 }
 
 /**
@@ -391,9 +418,9 @@ function createRoads(track: Track) {
 			const at = least + ahead(least, car.sample);
 			const drift = Math.min(gentle, at - s - STRAIGHT_ON);
 			const stop = at + LEAD;
-			// one that set out from beside a wreck at the edge of the road is
-			// back on the tarmac for the run there, if it is a run
-			const travel = clamp(a, -KERBSIDE, KERBSIDE);
+			// any run there is made in the service lane, on the infield side of
+			// the road, the field having the rest of it
+			const travel = NEARSIDE;
 			const run = stop - STRAIGHT_ON - drift - (s + gentle);
 			const keys: Key[] =
 				travel !== a && run > 4
