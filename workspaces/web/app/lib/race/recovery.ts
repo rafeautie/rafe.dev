@@ -109,6 +109,15 @@ const UNSLING = 0.6;
 /** Coming up to a wreck, the truck has its crane swinging round to it from this far off (m). */
 const READY = 12;
 const SHY_TRUCK = 0.3;
+/** Within this far (m) of where it stops to lift a wreck, it is pulling up there, and has the road there closed off for it. */
+const PULLING_UP = 40;
+/** Easing over for cars stopped beside its way: looking this far on along it (m), giving them this much room (m) beyond its side, by no more than this (m), and moving over no faster than this (m/s). */
+const DODGE_LOOK = 30;
+const DODGE_ROOM = 0.35;
+const DODGE_MOST = 1.3;
+const DODGE_RATE = 0.6;
+/** Edging round a car beside its way, no faster than this (m/s). */
+const EDGE_PACE = 1.5;
 /** How near (m) any part of a car may be to where the truck is about to be. */
 const CLOSE = 0.4;
 const BY = 0.12;
@@ -288,14 +297,12 @@ const clearance = (track: Track, car: Car) => spread(track, car) + TRUCK_HALF + 
 /**
  * Where across the track the truck pulls up beside a wreck, as a real one
  * does: where its crane reaches the wreck, clear of it the way it is lying,
- * and where what it and the wreck take up while it works, with the crane
- * swinging the wreck across between them, leaves the field a gap to get by
- * in. Of the places that do, it takes the one in its own lane if it can,
- * and otherwise the one it has least far to go across for. Where none
- * leaves a gap (a wreck in the middle of a narrow road), the one that leaves
- * the most: the field stops short of it and waits.
+ * and in its own lane if it can: a gap for the field beside it and the
+ * wreck, as it works, is worth going a little way across for, but not across
+ * the road. Where none is left, the field stops short of it, and waits the
+ * few seconds the lift takes.
  */
-export function beside(track: Track, car: Car) {
+export function beside(track: Track, car: Car, lying: Car[] = []) {
 	const across = car.across;
 	const spreads = spread(track, car);
 	const clear = Math.min(PASS, clearance(track, car));
@@ -309,12 +316,25 @@ export function beside(track: Track, car: Car) {
 		const off = Math.abs(a - across);
 		// (too near to clear it, or too far for the crane)
 		if (off < clear - 0.05 || off > most + 0.05) continue;
+		// (nor where another wreck lies)
+		const { n } = track;
+		if (
+			lying.some((other) => {
+				if (other === car || other.towed) return false;
+				const apart = Math.abs((((other.sample - car.sample + n * 1.5) % n) - n / 2) * track.step);
+				return apart < TRUCK.long + NOSE && Math.abs(other.across - a) < clearance(track, other);
+			})
+		)
+			continue;
 		const lo = Math.min(a - TRUCK_HALF, across - spreads);
 		const hi = Math.max(a + TRUCK_HALF, across + spreads);
 		const gap = Math.max(lo + HALF_ROAD, HALF_ROAD - hi);
+		// (a gap for the field is worth going a little way across for, but no
+		// further: crossing the road means crossing the field, which may be held
+		// up there already, and a lift from its own lane is only a short stop)
 		const cost =
-			(gap >= WORK_GAP ? 0 : 1000 - gap * 10) +
-			Math.abs(a - NEARSIDE) +
+			(gap >= WORK_GAP ? 0 : 15) +
+			Math.abs(a - NEARSIDE) * 3 +
 			Math.max(0, Math.abs(a) + TRUCK_HALF - HALF_ROAD) * 4;
 		if (cost < bestCost) [best, bestCost] = [a, cost];
 	}
@@ -378,7 +398,7 @@ function createRoads(track: Track) {
 	/** The ways that start by going on down the track, from `s` across at `a`; `join` puts what leads there in front of the first part. */
 	function onward(s: number, a: number, car: Car, lying: Car[], loaded: boolean, backing: boolean) {
 		const out: Leg[] = [];
-		const side = beside(track, car);
+		const side = beside(track, car, lying);
 		const off = Math.abs(a - car.across);
 		const fwd = ahead(s, car.sample);
 		const ws = s + fwd;
@@ -438,14 +458,16 @@ function createRoads(track: Track) {
 		}
 		// Or on up to just behind it, near enough in line with it for the crane to reach out ahead to it.
 		const short = ws - BEHIND;
+		// (from any way off, if the wreck is in its own lane: it keeps to it)
+		const inLane = Math.abs(car.across - NEARSIDE) < clearance(track, car);
 		if (
-			fwd <= SHORT_HOP &&
+			(fwd <= SHORT_HOP || inLane) &&
 			short - s >= 1 &&
 			off <= BEHIND_SIDE &&
 			clearLine(a, s, short, lying, car)
 		) {
 			out.push({
-				time: forward(short - s, loaded) + AWKWARD,
+				time: forward(short - s, loaded) + (inLane ? -1 : AWKWARD),
 				end: { s: short, a },
 				segments: [
 					{
@@ -529,7 +551,7 @@ function createRoads(track: Track) {
 		// Backing round a bend, its front swings out: pulling up on the other
 		// side of the wreck may keep it on the tarmac where the usual side
 		// would not.
-		const usual = beside(track, car);
+		const usual = beside(track, car, lying);
 		const other = clamp(2 * car.across - usual, -EDGE, EDGE);
 		const sides = [usual];
 		if (Math.abs(other - car.across) >= clearance(track, car) - 0.2) sides.push(other);
@@ -834,7 +856,7 @@ export function createRecovery(world: World, cars: Car[], track: Track, road?: O
 		const firsts = offers.map((offer) =>
 			wrecks.map((car) => roads.leg(offer.start, car, lying, offer.loaded, offer.backing))
 		);
-		const ends = wrecks.map((car) => ({ s: car.sample + LEAD, a: beside(track, car) }));
+		const ends = wrecks.map((car) => ({ s: car.sample + LEAD, a: beside(track, car, lying) }));
 		const pairs = ends.map((end, j) =>
 			wrecks.map((car, k) => (j === k ? null : roads.leg(end, car, lying, true, true)))
 		);
@@ -1146,6 +1168,43 @@ function createTruck(
 		body.setAngularVelocity(0);
 	}
 
+	/**
+	 * How far to one side of its way it is edging round cars stopped close
+	 * beside it (to its left positive), as a driver eases over in good time
+	 * for a car stopped half in the lane, rather than have to stop at it.
+	 */
+	let dodge = 0;
+
+	/**
+	 * How far to one side of its way to keep, for the cars stopped near enough
+	 * beside it, in the next stretch of it, that its side would touch: just as
+	 * far as clears them, and no further than it can (none, if they are close
+	 * either side of it).
+	 */
+	function dodgeFor() {
+		if (!way) return 0;
+		const room = TRUCK.wide + DODGE_ROOM;
+		let left = 0;
+		let right = 0;
+		const here = body.getPosition();
+		for (const car of cars) {
+			if (car.retired || car.towed || Math.abs(car.speed) > 1) continue;
+			if (Math.hypot(car.x - here.x, car.y - here.y) > DODGE_LOOK + TRUCK.long) continue;
+			const [c, s] = [Math.cos(car.angle), Math.sin(car.angle)];
+			for (let k = 0; k < 16; k += 2) {
+				const [hx, hy] = [car.hull[k], car.hull[k + 1]];
+				const [far, side] = onWay(car.x + hx * c - hy * s, car.y + hx * s + hy * c);
+				if (far < gone - TRUCK.long || far > gone + DODGE_LOOK) continue;
+				const from = side - wide(at);
+				if (Math.abs(from) >= room) continue;
+				if (from > 0) left = Math.min(left, from - room);
+				else right = Math.max(right, from + room);
+			}
+		}
+		if (left < 0 && right > 0) return 0;
+		return clamp(left + right, -DODGE_MOST, DODGE_MOST);
+	}
+
 	/** How long it has been stopped backing up. */
 	let stalled = 0;
 	/** Its claim on the road ahead (occupancy.ts): a new one each time it takes a new way, and when it was made. */
@@ -1177,8 +1236,14 @@ function createTruck(
 		return clear;
 	}
 
-	/** Whether, this step, its wheels are to be straightened rather than turned into a car beside it (swept). */
-	let straighten = false;
+	/**
+	 * This step, the way its wheels are to be turned instead of the way it is
+	 * steering, edging round a car beside its way that it would otherwise
+	 * touch (swept); null to steer as it is. And which side of it the car it
+	 * last found in its way was on (positive to its left).
+	 */
+	let evade: number | null = null;
+	let blockedSide = 0;
 
 	/** Where the truck is standing, while it stands: a car that knocks it, it is back there the next step. */
 	let standing: Pose | null = null;
@@ -1409,7 +1474,7 @@ function createTruck(
 	 * the further they are turned. Backwards, for less than nothing.
 	 */
 	function roll(travel: number, wheel: number, dt: number) {
-		if (straighten) wheel = 0;
+		if (evade !== null) wheel = evade;
 		const [steer] = toward(truck.steer, clamp(wheel, -TRUCK.lock, TRUCK.lock), TRUCK.steering * dt);
 		truck.steer = steer;
 		const { x, y } = body.getPosition();
@@ -1446,7 +1511,12 @@ function createTruck(
 		while (at + 2 < count && along[at + 1] <= gone) at++;
 		const t = clamp((gone - along[at]) / (along[at + 1] - along[at] || 1), 0, 1);
 		// never so slow that the last of the way is not covered
-		const cap = Math.min(limit, Math.max(0.6, caps[at] + (caps[at + 1] - caps[at]) * t));
+		const cap = Math.min(
+			limit,
+			Math.max(0.6, caps[at] + (caps[at + 1] - caps[at]) * t),
+			// (edging round a car beside its way, at a crawl)
+			evade === null ? Infinity : EDGE_PACE
+		);
 		pace += clamp(cap - pace, -1.5 * BRAKE * dt, pull * dt);
 		// (edging past a car that will not move, it may push it; and one up
 		// against its front that has not moved for as long as it would wait
@@ -1461,7 +1531,9 @@ function createTruck(
 		const guide = on(TRUCK.axle);
 		const [, off] = onWay(guide.x, guide.y);
 		const lookTo = Math.min(length, gone + clamp(pace * LOOK, 0.2, 1.5));
-		const wanted = heading(lookTo) - Math.atan2(HOLD_LINE * (off - wide(at)), Math.max(pace, 2));
+		dodge += clamp(dodgeFor() - dodge, -DODGE_RATE * dt, DODGE_RATE * dt);
+		const wanted =
+			heading(lookTo) - Math.atan2(HOLD_LINE * (off - wide(at) - dodge), Math.max(pace, 2));
 		const swing = clamp(turn(wanted - angle), -1.2, 1.2);
 		const wheel = Math.atan((WHEELBASE * Math.tan(swing)) / GUIDE);
 		// (the point steered by goes faster than the back axles, the more so the tighter it turns)
@@ -1866,17 +1938,23 @@ function createTruck(
 	 * the pits, which is on rails, from being driven over.
 	 */
 	function swept(way: 1 | -1) {
-		straighten = false;
+		evade = null;
 		if (sweeps(way, Math.tan(truck.steer) / WHEELBASE)) return true;
-		// turning into a car beside it, it may still go on with its wheels
-		// straight, drawing away from it, where the car would wait for it for good
-		// (only as it edges away: at speed it would run wide)
-		// (the wheels only come straight at the rate they turn: checked as they will be after this step)
-		const easing =
-			Math.sign(truck.steer) * Math.max(0, Math.abs(truck.steer) - TRUCK.steering / 60);
-		straighten =
-			pace < 2 && truck.steer !== 0 && sweeps(way, Math.tan(easing) / WHEELBASE) && sweeps(way, 0);
-		return straighten;
+		// A car beside its way, that it would touch steering as it is: at a
+		// crawl, it may still edge on round it, with its wheels turned away from
+		// it, a little or more, as a driver would, rather than wait for a car
+		// that is waiting for it. (The wheels come round only so fast: each is
+		// checked as they will be after this step, and the rest of the way.)
+		if (pace > EDGE_PACE) return false;
+		const away = -blockedSide * way;
+		for (const target of [0, away * TRUCK.lock * 0.4, away * TRUCK.lock * 0.8]) {
+			const [next] = toward(truck.steer, target, TRUCK.steering / 60);
+			if (sweeps(way, Math.tan(next) / WHEELBASE) && sweeps(way, Math.tan(target) / WHEELBASE)) {
+				evade = target;
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Whether a place is on the truck standing so, or near enough it ahead or behind (CLOSE), or alongside (BY). */
@@ -1945,7 +2023,10 @@ function createTruck(
 					const fore =
 						((px - pose.x) * Math.cos(pose.angle) + (py - pose.y) * Math.sin(pose.angle)) * way;
 					// (and what it is up against already, it draws away from, not waits for)
-					if (fore > 0.5 && within(at, px, py) && !within(pose, px, py)) return false;
+					if (fore > 0.5 && within(at, px, py) && !within(pose, px, py)) {
+						blockedSide = Math.sign((py - pose.y) * cos0 - (px - pose.x) * sin0) || 1;
+						return false;
+					}
 				}
 			}
 		}
@@ -2185,7 +2266,7 @@ function createTruck(
 			}
 			if (stage === 'approach') {
 				const end = wreck!.sample + LEAD;
-				return goingOn(Math.max(time + 1, due) + LIFT, end, beside(track, wreck!));
+				return goingOn(Math.max(time + 1, due) + LIFT, end, beside(track, wreck!, yard.lying()));
 			}
 			if (stage === 'lift') return goingOn(time + LIFT / 2, truck.sample, truck.across);
 			if (diverts()) return goingOn(time + 1, truck.sample + 4, truck.across);
@@ -2226,7 +2307,8 @@ function createTruck(
 			const target =
 				stage === 'lift'
 					? (wreck ?? carried?.car ?? null)
-					: stage === 'approach' && !segments.length && way && way.length - gone < READY && pace < 1
+					: // (and pulling up to it: race control has the road closed off there in time)
+						stage === 'approach' && !segments.length && way && way.length - gone < PULLING_UP
 						? wreck
 						: null;
 			if (target) {
@@ -2281,7 +2363,8 @@ function createTruck(
 						y: py - Math.sin(face) * lead,
 						angle: face,
 						long: TRUCK.long + 0.3,
-						wide: TRUCK_HALF + 0.2,
+						// (over its tyres, which has room to spare in it already)
+						wide: TRUCK_HALF,
 						at: d - from
 					});
 				}
@@ -2362,7 +2445,16 @@ function createTruck(
 					noBackUntil = time + 20;
 					stalled = 0;
 					approach();
-				} else if (done) {
+				} else if (
+					done ||
+					// held up short of where it would stop, with the wreck in reach
+					// of its crane already: it lifts it from there
+					(!backing &&
+						!segments.length &&
+						pace < 0.05 &&
+						way!.length - gone < READY &&
+						reachable(wreck!))
+				) {
 					if (segments.length) begin();
 					else craneAt('lift');
 				} else if (!segments.length && way!.length - gone < READY) {

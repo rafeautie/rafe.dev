@@ -65,6 +65,8 @@ export const HOLD = 35;
 /** Room (m) a car going by keeps from anything in a zone, either side, and so the narrowest gap it goes through. */
 export const BY = 0.45;
 export const FIT = 2 * (HALF_CAR + BY);
+/** Slower than this (m/s), a car is stopped: not coming, and not waited for. */
+export const STOPPED = 0.3;
 /** The furthest ahead (m) anyone looks at the road. */
 export const SIGHT = 150;
 
@@ -86,23 +88,28 @@ export function createOccupancy(track: Track) {
 	const reach = new Map<string, { d: number; box: number }>();
 
 	function project(box: Box, hint: number): Span {
-		// by its middle, and how it lies against the road there: a box the
-		// length of a truck laid along a bend follows the bend, as the truck
-		// does, rather than reaching out across it from its corners
+		// by the middle of each end of it and of it, each with its width either
+		// side: a box the length of a truck laid along a bend follows it, as the
+		// truck does, and one laid across the road reaches across it
+		const [cos, sin] = [Math.cos(box.angle), Math.sin(box.angle)];
 		const s = nearest(track, box.x, box.y, hint);
-		const across = lateral(track, box.x, box.y, s);
-		const skew = box.angle - Math.atan2(track.ty[s], track.tx[s]);
-		const [c, d] = [Math.abs(Math.cos(skew)), Math.abs(Math.sin(skew))];
-		const half = box.wide * c + box.long * d;
-		const reach = box.long * c + box.wide * d;
-		return {
-			s,
-			back: reach + step,
-			ahead: reach + step,
-			lo: across - half,
-			hi: across + half,
-			on: Math.abs(across) - half < HALF_CORRIDOR
-		};
+		let [back, ahead, lo, hi, on] = [0, 0, Infinity, -Infinity, false];
+		for (const f of [-1, 0, 1]) {
+			const px = box.x + cos * f * box.long;
+			const py = box.y + sin * f * box.long;
+			const k = f === 0 ? s : nearest(track, px, py, s);
+			const d = along(s, k);
+			back = Math.max(back, -d);
+			ahead = Math.max(ahead, d);
+			const across = lateral(track, px, py, k);
+			// (and its width, as it lies against the road there)
+			const skew = box.angle - Math.atan2(track.ty[k], track.tx[k]);
+			const half = box.wide * Math.abs(Math.cos(skew));
+			lo = Math.min(lo, across - half);
+			hi = Math.max(hi, across + half);
+			if (Math.abs(across) - half < HALF_CORRIDOR) on = true;
+		}
+		return { s, back: back + box.wide + step, ahead: ahead + box.wide + step, lo, hi, on };
 	}
 
 	/** Whether a point is in a box, made bigger by `margin` all round. */
@@ -313,9 +320,13 @@ export function createOccupancy(track: Track) {
 				if (claim.truck !== truck || claim.kind !== 'way') return;
 				for (const [id, decision] of decided) {
 					if (decision.yields || !id.startsWith(`${claim.key}:`)) continue;
-					// (one that no longer meets it has gone by)
+					// (one that no longer meets it has gone by; one that has stopped is
+					// not coming, and is gone by as close as the truck can get by it,
+					// which it makes sure of itself, wheel by wheel: recovery.ts)
 					const met = reach.get(id);
 					if (!met) continue;
+					const party = parties.get(+id.slice(id.indexOf(':') + 1));
+					if (party && Math.abs(party.speed) < STOPPED) continue;
 					const box = claim.boxes[met.box];
 					most = Math.min(most, box.at - box.long);
 				}
