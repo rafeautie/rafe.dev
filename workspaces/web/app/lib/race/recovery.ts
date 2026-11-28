@@ -108,13 +108,9 @@ const SLING = 0.9;
 const UNSLING = 0.6;
 /** Coming up to a wreck, the truck has its crane swinging round to it from this far off (m). */
 const READY = 12;
-/** In the pits, the truck stops for a car this near the road just ahead of it, and for the other truck this near (m). */
-const SHY = 2.6;
 const SHY_TRUCK = 0.3;
 /** How near (m) any part of a car may be to where the truck is about to be. */
 const CLOSE = 0.4;
-/** On its way to a wreck, within this far (m) of it a truck is pulling up there, and crosses the road to it. */
-const PULLING_UP = 60;
 const BY = 0.12;
 /** How far ahead of the axle it is steered by the truck's front bumper is. */
 const BUMPER = TRUCK.long - TRUCK.axle;
@@ -142,19 +138,6 @@ const ROADSIDE = HALF_ROAD - 0.2;
 const LANE_PACE = 11;
 /** On the track, a truck stops this far short of another that is going for a wreck or at work on one (m). */
 const STAND_OFF = 40;
-/** On the track, it waits this long behind a car that is all but stopped in its way before it edges on by, at this speed (m/s), pushing it aside if it must. */
-const FORBEARANCE = 6;
-const NUDGE = 1;
-/** A car lets a truck out of the pits by stopping this far (m) short of where it comes out, braking no harder than this (m/s²). */
-export const LET_OUT = 14;
-export const LET_OUT_BRAKE = 5;
-/** How much short (m) of stopping distance a car may be and still be counted on, and count itself, to let a truck out. */
-export const LET_OUT_SLACK = 3;
-/** How long after it has pulled out the cars let it on: until it is this far (m) on from where it came out, or this long. */
-const LET_ON = 30;
-const LET_ON_FOR = 8;
-/** After this long held at the end of the lane, the truck goes whoever is coming. */
-const PATIENCE = 8;
 /** What the truck weighs (kg): nine of the cars. */
 const MASS = 9000;
 /** A car a truck has lifted, as the physics tells what touches what: the trucks never touch one. */
@@ -267,27 +250,6 @@ export function onTruck(
 
 /** The crane: which way it points from straight ahead (radians, towards the truck's left positive), how far out its hook is from where it turns, and how high it has lifted what is on it, 0 to 1. */
 export type Crane = { swing: number; reach: number; raise: number };
-
-/**
- * Something on the road, as the drivers see the trucks: a truck is one at
- * each end of it, so a car coming up behind one sees the back of it as well
- * as the front.
- */
-export type Marker = {
-	sample: number;
-	across: number;
-	speed: number;
-	retired: true;
-	towed: boolean;
-	/** How much further it reaches to either side than a wreck does. */
-	wide: number;
-	/** A truck, which is never pushed: a car stops short of it. */
-	truck: true;
-	/** Whether it is pulling up at a wreck, or backing up to one: then it may cross the road at any moment, and is not passed on the move. */
-	pullingUp: boolean;
-	/** Whether this is its front end: a car this near behind that is alongside the truck, not behind it. */
-	front: boolean;
-};
 
 /** A place on the way, as the track counts its samples (on past the line without starting again), and how far across. */
 type Key = [number, number];
@@ -849,8 +811,6 @@ export function createRecovery(world: World, cars: Car[], track: Track, road?: O
 	};
 	const crews = lane.stands.map((_, index) => createTruck(world, cars, track, index, yard, roads));
 	yard.trucks = crews.map((crew) => crew.truck);
-	/** To a driver each truck out on the track is one more wreck to go round, at either end of it. */
-	const onTrack: Marker[] = [];
 
 	/**
 	 * Shares the waiting wrecks out between the trucks: of every way of doing
@@ -1006,10 +966,6 @@ export function createRecovery(world: World, cars: Car[], track: Track, road?: O
 		get away() {
 			return pending.length === 0 && crews.every((crew) => !crew.target);
 		},
-		/** The trucks out on the track, each as a marker at either end of it, for the cars to go round: as of the last `sync`. */
-		onTrack,
-		/** Whether a wreck has a truck stopped beside it to lift it: the drivers go round the two of them as one, by the truck's markers. */
-		covers: (car: Car) => crews.some((crew) => crew.lifting === car),
 		/** Sends for a wreck: it is fitted in with the rest, on whichever truck gets it off the track soonest. */
 		call(car: Car, time: number) {
 			now = time;
@@ -1030,11 +986,7 @@ export function createRecovery(world: World, cars: Car[], track: Track, road?: O
 		},
 		/** Reads where the trucks have got to. Call after the world is stepped. */
 		sync() {
-			onTrack.length = 0;
-			for (const crew of crews) {
-				crew.sync();
-				crew.mark(onTrack);
-			}
+			for (const crew of crews) crew.sync();
 		},
 		/** Where a truck coming back to the yard now would stand: for tests. */
 		spotFor: (index: number) => crews[index].spotFor(true)
@@ -1105,7 +1057,6 @@ function createTruck(
 		 * to let it out of the pits: where it comes out while it waits to, and
 		 * its back as it pulls on. -1 when it is not coming out.
 		 */
-		letOut: -1,
 		/** The car on the crane, as an index into the race's cars, or -1. */
 		towing: -1,
 		/** The cars on the bed, by their places on it (TRUCK.bed), as indices into the race's cars: -1 where there is room. */
@@ -1135,35 +1086,6 @@ function createTruck(
 			return against(() => true);
 		}
 	};
-	/**
-	 * The front of the truck, as the drivers see it: where the truck is, but
-	 * for one stopped beside a wreck to lift it, which is the two of them
-	 * together, to be gone round as one, the same side all the way by.
-	 */
-	const nose: Marker = {
-		sample: truck.sample,
-		across: home.across,
-		speed: 0,
-		retired: true,
-		towed: false,
-		wide: 0,
-		truck: true,
-		pullingUp: false,
-		front: true
-	};
-	/** The back of the truck, as the drivers see it. */
-	const tail: Marker = {
-		sample: (truck.sample - Math.round(TRUCK.axle + TRUCK.long) + n) % n,
-		across: home.across,
-		speed: 0,
-		retired: true,
-		towed: false,
-		wide: 0,
-		truck: true,
-		pullingUp: false,
-		front: false
-	};
-
 	/** The wrecks the dispatcher has given it to fetch, in the order it is to, not yet set out for. */
 	let plan: Car[] = [];
 	let stage: 'parked' | 'out' | 'held' | 'approach' | 'lift' | 'haul' | 'drop' | 'home' | 'park' =
@@ -1197,7 +1119,6 @@ function createTruck(
 	let timer = 0;
 	/** Seconds it has been waiting behind a car on the track, or for something behind it to get out of the way; and with a car up against its front. */
 	let waited = 0;
-	let pinned = 0;
 	/** Hauling: how far along the way the truck and all it carries are through the wall, and the last of it it could still turn off for another wreck. */
 	let door = 0;
 	let turnOff = 0;
@@ -1224,9 +1145,6 @@ function createTruck(
 		body.setLinearVelocity({ x: 0, y: 0 });
 		body.setAngularVelocity(0);
 	}
-
-	/** When it last pulled out of the pits onto the track. */
-	let pulledOut = -Infinity;
 
 	/** How long it has been stopped backing up. */
 	let stalled = 0;
@@ -1631,21 +1549,6 @@ function createTruck(
 		stage = 'out';
 	}
 
-	/** Whether the truck, held at the end of the lane, may come out: nobody about to arrive, nobody just gone by. */
-	function open() {
-		return cars.every(
-			(car) =>
-				car.retired ||
-				// a car in the pits is not coming
-				car.lane >= LANE.in ||
-				// one just gone by is out of the way, and one far enough back to
-				// stop short of it without a fright, is asked to (letOut)
-				(ahead(gate, car.sample) >= 12 &&
-					ahead(car.sample, gate) * spacing >=
-						LET_OUT - LET_OUT_SLACK + car.speed ** 2 / (2 * LET_OUT_BRAKE))
-		);
-	}
-
 	/** Whether the other truck is coming by on the track, or has just gone by, where this one comes out: with wrecks on, as like as not. */
 	function passing() {
 		return yard.trucks.some(
@@ -1934,62 +1837,6 @@ function createTruck(
 	}
 
 	/**
-	 * On the track, the truck does not drive into the back of a car that is in
-	 * its way: it keeps far enough back from one that is moving to stop if it
-	 * has to, and waits for one that is all but stopped, though not for ever,
-	 * or one that is stuck there would hold it up for good: then it edges by
-	 * at walking pace.
-	 */
-	function traffic(dt: number) {
-		if (truck.across < -HALF_CORRIDOR) return Infinity;
-		let limit = Infinity;
-		let stopped = false;
-		const stopping = pace ** 2 / (2 * BRAKE);
-		const look = BUMPER + NOSE + 8 + stopping;
-		for (const car of cars) {
-			const before = ahead(truck.sample, car.sample);
-			// (a car coming out of the pits is in its way as soon as it is on the track)
-			const off = car.lane >= LANE.in && !(car.lane === LANE.out && car.across > -HALF_CORRIDOR);
-			if (car.retired || off || before === 0 || before > look) continue;
-			if (Math.abs(car.across - truck.across) >= TRUCK_HALF + FLANK + 1) continue;
-			if (car.speed < 2) {
-				// all but stopped: waited for, until it has been waited for long
-				// enough, and then edged past, pushing it aside if it has to
-				stopped = true;
-				if (waited > FORBEARANCE) {
-					limit = Math.min(limit, NUDGE);
-					continue;
-				}
-			}
-			// (from its front bumper to the back of the car, less a little to spare)
-			const room = Math.max(0, before - BUMPER - NOSE - 2);
-			const slower = Math.max(0, car.speed - 1);
-			limit = Math.min(limit, Math.sqrt(slower ** 2 + 2 * BRAKE * room));
-		}
-		waited = stopped ? waited + dt : 0;
-		// Nor into the other truck, if it comes up behind it: no faster than
-		// it is going, from as far back as it takes to slow to that.
-		const { x, y, angle } = on(TRUCK.axle);
-		for (const other of yard.trucks) {
-			if (other === truck) continue;
-			const fore = (other.x - x) * Math.cos(angle) + (other.y - y) * Math.sin(angle);
-			const side = (other.y - y) * Math.cos(angle) - (other.x - x) * Math.sin(angle);
-			if (other.fetching && other.across > -HALF_CORRIDOR) {
-				// One that is at a wreck, or about to be, is not gone by at all,
-				// wherever across the road it is: it will be swinging its crane
-				// across it. This one stands well off until it is done, as far
-				// as that is down the track, round a bend or not; and further
-				// off one backing up towards it, by as far as it has to go.
-				const off = STAND_OFF + stopping + other.backLeft;
-				if (ahead(truck.sample, other.sample) * spacing < off) limit = 0;
-			} else if (fore > 0 && fore < 18 + stopping && Math.abs(side) < 3.4) {
-				limit = Math.min(limit, Math.max(0, other.speed - 1));
-			}
-		}
-		return limit;
-	}
-
-	/**
 	 * Backing up, the truck waits for a car or the other truck that is just
 	 * behind it, rather than back into it: the cars go round a truck backing
 	 * up, as they do one that is stopped.
@@ -1998,11 +1845,6 @@ function createTruck(
 		const back = on(-TRUCK.long);
 		const [cos, sin] = [Math.cos(back.angle), Math.sin(back.angle)];
 		const room = 2.5 + pace ** 2 / (2 * BACK_BRAKE);
-		const blocked = (px: number, py: number, wide: number) => {
-			const behind = -((px - back.x) * cos + (py - back.y) * sin);
-			const side = (py - back.y) * cos - (px - back.x) * sin;
-			return behind > -1 && behind < room + NOSE && Math.abs(side) < TRUCK.wide + wide;
-		};
 		const stuck = yard.trucks.some(
 			(other) =>
 				other !== truck &&
@@ -2426,7 +2268,10 @@ function createTruck(
 				const back = stage === 'approach' && backing;
 				const horizon = pace ** 2 / (2 * BRAKE) + 3 * Math.max(pace, 4) + 8;
 				const boxes: Box[] = [];
-				for (let d = from + 1; d <= Math.min(path.length, from + horizon); d += 2) {
+				// (from its front on: what it stands on now is its body's claim, and
+				// a car right behind it is no more in its way than it is in the car's)
+				const first = from + 2 * TRUCK.long + 0.5;
+				for (let d = first; d <= Math.min(path.length, from + horizon + first); d += 2) {
 					const [px, py, h] = pointOn(path, d);
 					const face = back ? h + Math.PI : h;
 					// (the way is the axle it is steered by going forwards, and the back axles backing up)
@@ -2444,13 +2289,6 @@ function createTruck(
 					out.push({ kind: 'way', truck: index, car: -1, key: claimKey, since: claimSince, boxes });
 			}
 			return out;
-		},
-
-		/** Adds where the drivers see the truck, while it is out on the track: one marker at the front of it, and one at the back. */
-		mark(into: Marker[]) {
-			if (!truck.busy) return;
-			if (nose.across > -HALF_CORRIDOR - 1) into.push(nose);
-			if (tail.across > -HALF_CORRIDOR - 1) into.push(tail);
 		},
 
 		/** Whether this truck leaves the track clear: no wreck it has set out for, and none on board still on it. */
@@ -2509,7 +2347,6 @@ function createTruck(
 				if (going && timer > 0.3 && allowance === Infinity) {
 					heldWay = null;
 					approach();
-					pulledOut = now;
 				}
 			} else if (stage === 'approach') {
 				// one knocked on since the truck set out for it is set out for again
@@ -2560,19 +2397,6 @@ function createTruck(
 			// moving up the yard is not being out on a job
 			if (stage !== 'home' && stage !== 'park') shuffling = false;
 			truck.busy = stage !== 'parked' && !shuffling;
-			// just out, the cars let it on until it is under way
-			if (stage !== 'held') {
-				const on = ((ahead(gate, truck.sample) + n / 2) % n) - n / 2;
-				// (held at where it comes out until its back is past there, then behind its back)
-				const back = mod(truck.sample - TRUCK.axle - TRUCK.long - 1);
-				const backPast = ((ahead(gate, back) + n / 2) % n) - n / 2 > 0;
-				truck.letOut =
-					stage === 'approach' && now - pulledOut < LET_ON_FOR && on < LET_ON
-						? backPast
-							? back
-							: gate
-						: -1;
-			}
 			carry(dt);
 		},
 
@@ -2582,26 +2406,6 @@ function createTruck(
 			truck.x = x;
 			truck.y = y;
 			truck.angle = body.getAngle();
-			// (a truck standing in the yard is nothing to the drivers)
-			if (stage !== 'held' && stage !== 'approach') truck.letOut = -1;
-			if (stage === 'parked') return;
-			const lifting = stage === 'lift' ? (wreck ?? carried?.car) : null;
-			nose.sample = truck.sample;
-			nose.across = lifting ? (truck.across + lifting.across) / 2 : truck.across;
-			// as wide as the two of them, from the one's middle to the other's, and out to either side
-			nose.wide = tail.wide = lifting ? Math.abs(truck.across - lifting.across) / 2 : 0;
-			// backing up, it is gone round as one that is stopped is, not waited behind
-			const reversing = stage === 'approach' && backing;
-			nose.speed = reversing ? 0 : truck.speed;
-			nose.towed = !reversing && truck.towed;
-			const back = on(-TRUCK.long);
-			tail.sample = nearest(track, back.x, back.y, tail.sample);
-			// (and the back of it too: the way by is the way by the two of them)
-			tail.across = lifting ? nose.across : lateral(track, back.x, back.y, tail.sample);
-			tail.speed = nose.speed;
-			tail.towed = nose.towed;
-			nose.pullingUp = tail.pullingUp =
-				stage === 'approach' && (backing || (!segments.length && way!.length - gone < PULLING_UP));
 		}
 	};
 }

@@ -120,10 +120,10 @@ export function createOccupancy(track: Track) {
 		if ('track' in party) {
 			const { sample, lo, hi } = party.track;
 			if (!span.on || span.hi < lo || span.lo > hi) return null;
-			const d = along(sample, span.s) - span.back - NOSE;
-			// (one it is alongside already it is in)
-			if (d < -(span.back + span.ahead + 2 * NOSE)) return null;
-			return Math.max(-1, d);
+			const rel = along(sample, span.s);
+			// (one wholly behind it is nothing to it; one it is alongside already it is in)
+			if (rel + span.ahead < -NOSE) return null;
+			return Math.max(-1, rel - span.back - NOSE);
 		}
 		const { x, y, along: at, s } = party.rail;
 		for (let k = 0; k < x.length; k++) {
@@ -173,7 +173,13 @@ export function createOccupancy(track: Track) {
 				let decision = decided.get(id);
 				const stops = party.speed ** 2 / (2 * YIELD_BRAKE) - YIELD_SLACK <= d - SHORT;
 				const queued = yielding.some((other) => overlapping(other, party));
-				if (!decision) {
+				// One already on the truck's way just ahead of it is in front of
+				// the truck, which follows it: it cannot give way by stopping there.
+				const ahead = d <= 0 && box <= 1;
+				if (ahead) {
+					decision = { yields: false, box };
+					decided.set(id, decision);
+				} else if (!decision) {
 					decision = { yields: stops || queued, box };
 					decided.set(id, decision);
 				} else if (!decision.yields && (queued || (stops && d > SHORT))) {
@@ -303,7 +309,7 @@ export function createOccupancy(track: Track) {
 		 */
 		allowance(truck: number) {
 			let most = Infinity;
-			claims.forEach((claim, index) => {
+			claims.forEach((claim) => {
 				if (claim.truck !== truck || claim.kind !== 'way') return;
 				for (const [id, decision] of decided) {
 					if (decision.yields || !id.startsWith(`${claim.key}:`)) continue;

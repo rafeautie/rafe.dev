@@ -6,7 +6,7 @@ import { curvature, SPAN } from './line';
 import { BY, createOccupancy, HOLD as HOLD_SHORT, type Party } from './occupancy';
 import { createRecovery, wreckClaims } from './recovery';
 import type { Entry } from './roster';
-import { serviceFor, TRUCK, TRUCK_HALF } from './service';
+import { serviceFor } from './service';
 import {
 	clamp,
 	HALF_CAR,
@@ -186,15 +186,6 @@ const SETTLE = 10;
  */
 const SPLIT = 20;
 const SETTLE_MAX = 25;
-/** Under caution, a car moves over for the tow truck when it is this near behind (m), and leaves this much room between their middles. */
-const GIVE_WAY = 60;
-/** How far apart (m) the middles of a car and a tow truck going by it side by side are kept. */
-const BESIDE_TRUCK = TRUCK_HALF + HALF_CAR + 0.3;
-/** From a tow truck's front axle, where its front end is marked, to its back bumper, and a car's length past that (m). */
-const TRUCK_LONG = TRUCK.axle + TRUCK.long + NOSE;
-/** How far short (m) of a tow truck in its way a car's nose stops. */
-const TRUCK_SHORT = 1.5;
-const MAKE_WAY = 3.6;
 /** A knock slower than this (m/s) leaves no mark. */
 const SHRUG = 2.5;
 /** The furthest any corner of the bodywork can be pushed in. */
@@ -372,14 +363,6 @@ export const flown = (flag: Flag, kind: RaceEvent['kind']): Flag => FLIES[kind] 
  */
 type Obstacle = Pick<Car, 'sample' | 'across' | 'speed' | 'retired' | 'towed'> & {
 	lane?: number;
-	/** How much further it reaches to either side than a wreck does: a truck beside the wreck it is lifting, as the two of them are gone round. */
-	wide?: number;
-	/** Whether it is a tow truck: never crept into, as a wreck is to push it aside. */
-	truck?: boolean;
-	/** A tow truck pulling up at a wreck, which is followed, not passed, until it has stopped. */
-	pullingUp?: boolean;
-	/** Of a tow truck, whether this is its front end. */
-	front?: boolean;
 };
 
 export type Race = ReturnType<typeof createRace>;
@@ -620,27 +603,19 @@ export function createRace(
 	const other = new Float32Array(FAR + 1);
 
 	/**
-	 * Whether something is to be waited behind and not passed. Under caution
-	 * that is a car still running, wherever across the road it is, and a
-	 * wreck still sliding. A tow truck is only while it pulls up at a wreck,
-	 * crossing the road to it: otherwise, on the move or at work, it is gone
-	 * by wherever there is room, and stopped short of where there is not.
+	 * Whether something is to be waited behind and not passed: under caution,
+	 * a car still running, wherever across the road it is. (What is lying on
+	 * the road, and the tow trucks, are gone by as race control has it:
+	 * occupancy.ts.)
 	 */
 	const followed = (other: Obstacle) =>
 		caution !== null &&
 		// a car in the pits is not on the road at all
 		!(other.lane! >= PIT.in) &&
-		(!other.retired ||
-			(Math.abs(other.across) < HALF_CORRIDOR &&
-				// (a tow truck, moving or stopped at work, wreck on board or not,
-				// is gone by where there is room, and stopped short of where there
-				// is not)
-				// (nor is a wreck it carries, which goes where the truck goes)
-				Math.abs(other.speed) > 1 &&
-				(other.truck ? !!other.pullingUp : !other.towed)));
+		!other.retired;
 
-	/** How far from the middle of something a car going by it keeps: more for a wreck, which may be lying across the road, and more again for a truck at work on one. */
-	const clearOf = (other: Obstacle) => CLEAR + (other.retired ? WRECK + (other.wide ?? 0) : 0);
+	/** How far from the middle of something a car going by it keeps: more for a wreck, which may be lying across the road. */
+	const clearOf = (other: Obstacle) => CLEAR + (other.retired ? WRECK : 0);
 
 	/**
 	 * How far from the middle of something a car can get going by it on one
@@ -1091,9 +1066,15 @@ export function createRace(
 							Math.sqrt(GO_BY ** 2 + (QUEUE_BRAKE / 2) * Math.max(0, zone.d0 - PAST))
 						);
 					} else {
+						// (one not yet over in the running lane, come out of the pits
+						// say, creeps on while it moves over, well short of it: stopped
+						// in the service lane, it would be in the way of the truck)
+						const over = Math.abs(car.across - laneTarget) > 0.8 && zone.d0 > 12 ? 3 : 0;
 						limit = Math.min(
 							limit,
-							zone.d0 > 1 ? Math.sqrt(QUEUE_BRAKE * Math.max(0, zone.d0 - HOLD_SHORT)) : GO_BY
+							zone.d0 > 1
+								? Math.max(over, Math.sqrt(QUEUE_BRAKE * Math.max(0, zone.d0 - HOLD_SHORT)))
+								: GO_BY
 						);
 						break;
 					}
@@ -1232,25 +1213,8 @@ export function createRace(
 				// Nor does one tucked in behind a wreck stop as a queue would:
 				// creeping on is how it gets round, as a stopped car cannot steer.
 				const tucked = track.bend[blocker.sample] < STRAIGHT ? 0.7 : 1.5;
-				if (gap > 0 && Math.abs(apart) < (blocker.retired ? room : tucked)) {
+				if (gap > 0 && Math.abs(apart) < (blocker.retired ? room : tucked))
 					limit = Math.max(3, approach(blocker, gap, car.follow, grip * G));
-					// A truck, though, is stopped short of: crept up to only while
-					// there is room by it to steer out into, and never right up to it.
-					// (one only that near its front end is alongside it, and keeps
-					// clear of its side, below, rather than stopping there)
-					const abreast = blocker.front && gap < TRUCK_LONG;
-					if (blocker.truck && !abreast) {
-						const by = passing(blocker, side, room) >= room - 0.3;
-						const short = gap - NOSE - TRUCK_SHORT;
-						limit = Math.min(
-							limit,
-							Math.max(
-								by && short > 0 ? 2 : 0,
-								approach(blocker, gap, NOSE + TRUCK_SHORT + 2, grip * G)
-							)
-						);
-					}
-				}
 			}
 			// and in the queue behind whatever is being followed, if anything is
 			// (seen from further off when it is a wreck or a truck, which may be standing still)
