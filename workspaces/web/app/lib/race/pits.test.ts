@@ -542,12 +542,6 @@ describe.each(TRACK_IDS)('the tow trucks on the %s', (id) => {
 
 	// a race that loses one car, out on the track, while it is still being raced
 	const single = find(6, (seen) => seen.retired.length === 1 && seen.out > 0);
-	// and one that loses several at once, in a full field, and is raced to the end all the same:
-	// the second truck sets off as soon as the first has all it can take on its bed
-	const several = find(
-		ROSTER.length,
-		(seen) => seen.both > 0 && seen.race.cars.some((car) => car.finishTime > 0)
-	);
 	// one in which a truck takes two wrecks off the track in one trip
 	const pair = find(ROSTER.length, (seen) => seen.full > 0);
 
@@ -560,7 +554,7 @@ describe.each(TRACK_IDS)('the tow trucks on the %s', (id) => {
 	it('go out to a wreck by the way out of the pits and bring it back by the way in', () => {
 		expect(single.onTrack).toBeGreaterThan(0);
 		expect(single.elsewhere).toBe(0);
-		expect(several.elsewhere).toBe(0);
+		expect(pair.elsewhere).toBe(0);
 	});
 
 	it('leave the wreck in its own pit box', () => {
@@ -578,17 +572,8 @@ describe.each(TRACK_IDS)('the tow trucks on the %s', (id) => {
 		expect(pair.trips).toBeLessThan(pair.retired.length);
 		boxed(pair);
 		home(pair);
-	});
-
-	it("both go out when there is more than one wreck, and keep out of each other's way", () => {
-		expect(several.retired.length).toBeGreaterThan(1);
-		expect(several.both).toBeGreaterThan(0);
-		// Never one through the other. The nearest they come is one going
-		// down the lane past the other on its stand, with a truck's width
-		// and more between their middles.
-		expect(several.nearest).toBeGreaterThan(3.3);
-		boxed(several);
-		home(several);
+		// (both trucks going out at once, for more than one can carry, and
+		// keeping clear of each other: recovery.test, five wrecks at once)
 	});
 });
 

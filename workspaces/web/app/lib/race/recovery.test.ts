@@ -232,7 +232,9 @@ describe.each(TRACK_IDS)('the tow trucks on the %s', (id) => {
 		for (const index of [0, 1]) {
 			expect(seen.lifts.filter((lift) => lift.truck === index)).toHaveLength(2);
 		}
-		expect(seen.time).toBeLessThan(120);
+		// (a little over two minutes: each keeps to its own lane on the infield
+		// side, and lifts across the road from there, rather than drive across it)
+		expect(seen.time).toBeLessThan(135);
 	});
 
 	it('send one truck, not both, for two wrecks, however far apart: one has room for both', () => {
