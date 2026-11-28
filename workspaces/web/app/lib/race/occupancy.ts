@@ -300,6 +300,8 @@ export function createOccupancy(track: Track) {
 					most = Math.min(most, Math.sqrt(2 * YIELD_BRAKE * Math.max(0, d - SHORT)));
 				} else if (claim.kind === 'body') {
 					claim.boxes.forEach((box, b) => {
+						// (a truck it is level with or past it drives on away from)
+						if ('track' in party && along(party.track.sample, spans[index][b].s) <= 0) return;
 						const d = distance(party, box, spans[index][b]);
 						if (d !== null)
 							most = Math.min(most, Math.sqrt(2 * YIELD_BRAKE * 2 * Math.max(0, d - 1)));
