@@ -3,7 +3,8 @@ import type { Plan } from './crew';
 import { createPits, LANE as PIT, tyreGrip } from './pits';
 import { FAR, pathOf, roughly, speedsAlong, think, type Thought } from './plan';
 import { curvature, SPAN } from './line';
-import { createRecovery, LET_OUT, LET_OUT_BRAKE, LET_OUT_SLACK } from './recovery';
+import { BY, createOccupancy, HOLD as HOLD_SHORT, type Party } from './occupancy';
+import { createRecovery, wreckClaims } from './recovery';
 import type { Entry } from './roster';
 import { serviceFor, TRUCK, TRUCK_HALF } from './service';
 import {
@@ -567,7 +568,13 @@ export function createRace(
 
 	// A truck is as solid as a car, and much heavier (recovery.ts): a car that
 	// runs into it is knocked, and the truck hardly moves.
-	const recovery = createRecovery(world, cars, track);
+	// Who has which piece of the road, as everyone goes by (occupancy.ts):
+	// the trucks and what they are working on, and the wrecks.
+	const occupancy = createOccupancy(track);
+	const recovery = createRecovery(world, cars, track, occupancy);
+	const { lanes } = serviceFor(track);
+	/** Each car as a party to that picture this step, by its index: on the track, or on its rail in the pits. */
+	const parties: (Party | null)[] = cars.map(() => null);
 	/**
 	 * The caution that is out: when it came out, and once the track is clear
 	 * and the field together, when it started going green (0 until then).
@@ -785,6 +792,10 @@ export function createRace(
 		retire,
 		trucks: recovery.trucks
 	});
+	pits.road = (index) => {
+		const party = parties[index];
+		return party ? occupancy.limit(party) : Infinity;
+	};
 
 	function step() {
 		if (race.done) return;
@@ -794,7 +805,28 @@ export function createRace(
 		marshal();
 		// the trucks do not move until the drivers have had their turn
 		// (a wreck a truck has stopped beside to lift is part of the truck, to a driver)
-		road = [...cars.filter((car) => !recovery.covers(car)), ...recovery.onTrack];
+		// Under caution what is lying and what is being worked on is gone by
+		// as race control has it (occupancy.ts), not car by car.
+		road = caution ? cars.filter((car) => !car.retired) : cars;
+		parties.fill(null);
+		cars.forEach((car, index) => {
+			if (car.retired || car.lane >= PIT.in) return;
+			const to = Number.isFinite(car.spot) ? car.spot : car.across;
+			parties[index] = {
+				car: index,
+				speed: car.speed,
+				track: {
+					sample: car.sample,
+					lo: Math.min(car.across, to) - HALF_CAR,
+					hi: Math.max(car.across, to) + HALF_CAR
+				}
+			};
+		});
+		for (const party of pits.rails()) parties[party.car] = party;
+		occupancy.build(
+			[...recovery.claims(), ...wreckClaims(cars)],
+			parties.filter((party): party is Party => party !== null)
+		);
 		for (const car of cars) drive(car);
 		pits.step(race.time, race.time >= LIGHTS, DT);
 		recovery.step(race.time, DT);
@@ -1032,27 +1064,36 @@ export function createRace(
 			/** Where across the road it is making for, where that is a place on the road and not one beside the racing line. */
 			let fixed: number | null = null;
 			let limit = Infinity;
-			// Under caution, a wreck on the road, or a truck stopped at work, is
-			// gone by slowly, and slowed for in good time, by a car on its side of
-			// the road; and two by two, the lines go by it, or wait behind it,
-			// single file.
+			// Under caution, the field keeps to the running lane, the tow trucks
+			// having the service lane (service.ts). What is lying on the road, or
+			// being worked on, race control gives a gap beside, if there is one a
+			// car fits through: that is gone through single file, slowly, and
+			// slowed for in good time; where there is none, the field stops short
+			// of it, and waits.
+			let laneTarget = lanes.running[aimed(car)];
+			let shifted = false;
 			let funnel = false;
-			if (caution) {
-				for (const other of road) {
-					if (!other.retired || other.lane! >= PIT.in) continue;
-					// (a truck on the move is passed as a slow car is, not crept by)
-					if (other.truck && !other.pullingUp && Math.abs(other.speed) > 1) continue;
-					const apart = Math.abs(other.across - car.across);
-					const room = clearOf(other);
-					if (apart >= room + CLEAR) continue;
-					const ahead = along(car.sample, other.sample);
-					if (ahead <= -PAST || ahead >= SIGHT) continue;
-					funnel = true;
-					if (followed(other)) continue;
-					// (slower still where it leaves little room)
-					const tight = clamp((apart - CLEAR) / (room - CLEAR), 0.4, 1);
-					const slowing = Math.max(0, ahead - PAST);
-					limit = Math.min(limit, Math.sqrt((GO_BY * tight) ** 2 + (QUEUE_BRAKE / 2) * slowing));
+			if (caution && car.lane < PIT.in) {
+				let placed = false;
+				for (const zone of occupancy.zonesAhead(car.sample)) {
+					funnel ||= zone.d0 < 80;
+					if (zone.open) {
+						if (!placed && zone.d0 < 60) {
+							placed = true;
+							const lo = Math.max(zone.gapLo + HALF_CAR + BY, -MAX_OFFSET);
+							const hi = Math.min(zone.gapHi - HALF_CAR - BY, MAX_OFFSET);
+							const there = lo <= hi ? clamp(laneTarget, lo, hi) : (lo + hi) / 2;
+							shifted = Math.abs(there - laneTarget) > 0.05;
+							laneTarget = there;
+						}
+						limit = Math.min(limit, Math.sqrt(GO_BY ** 2 + (QUEUE_BRAKE / 2) * Math.max(0, zone.d0 - PAST)));
+					} else {
+						limit = Math.min(
+							limit,
+							zone.d0 > 1 ? Math.sqrt(QUEUE_BRAKE * Math.max(0, zone.d0 - HOLD_SHORT)) : GO_BY
+						);
+						break;
+					}
 				}
 			}
 			const place = funnel || merged.has(car) ? -1 : lineup.indexOf(car);
@@ -1212,53 +1253,23 @@ export function createRace(
 			// (seen from further off when it is a wreck or a truck, which may be standing still)
 			const sight = caution && queued?.retired ? SIGHT : reach;
 			if (place < 0 && queued && queue < sight) limit = Math.min(limit, queueing(queued, queue));
-			// A tow truck coming out of the pits is let out, and on, by a car that
-			// can stop short of it without a fright: it waits behind where the
-			// truck comes out, or behind the truck as it pulls on. (One too near to
-			// stop goes on by, and the truck waits for it.)
-			if (car.lane < PIT.in) {
-				for (const truck of recovery.trucks) {
-					if (truck.letOut < 0) continue;
-					const short = along(car.sample, truck.letOut) - LET_OUT;
-					if (along(car.sample, truck.letOut) <= 0 || short > 150) continue;
-					if (
-						short < car.speed ** 2 / (2 * LET_OUT_BRAKE) - LET_OUT_SLACK &&
-						truck.doing === 'held'
-					)
-						continue;
-					limit = Math.min(limit, Math.sqrt(2 * LET_OUT_BRAKE * Math.max(0, short)));
-				}
-			}
+			// and none into a tow truck's way that it gives way to, nor into a truck (occupancy.ts)
+			const party = parties[index];
+			if (party) limit = Math.min(limit, occupancy.limit(party));
 			// called in: to the inside, and slowing for the way into the pits
 			const bound = pits.call(car);
 			if (bound) limit = Math.min(limit, bound.limit);
-			// Under caution the tow truck is let by: with it coming up behind,
-			// or alongside, a car keeps out of its way until it has gone, even
-			// one that was making for the pits, which will come round again. It
-			// moves over only as far as it has to, to the side of the truck it
-			// is on if there is room there: thrown right across the road, in a
-			// bend, it would run on into the wall. One that has stopped beside a
-			// wreck is gone round, either side.
-			// (One on its way round a wreck goes on round it: the truck waits behind it.)
 			const line = track.line[aimed(car)];
-			let letBy = false;
-			if (caution && !rounding) {
-				for (const truck of recovery.onTrack) {
-					const clear = along(truck.sample, car.sample);
-					if (truck.speed <= 1 || clear <= -8 || clear >= GIVE_WAY) continue;
-					letBy = true;
-					const apart = car.across - truck.across;
-					let side = apart === 0 ? 1 : Math.sign(apart);
-					// (but not by crossing in front of it, with it close behind: it will wait behind this car)
-					if (passing(truck, side, MAKE_WAY) < MAKE_WAY && clear > GIVE_WAY / 2) side = -side;
-					const room = clamp(truck.across + side * MAKE_WAY, -MAX_OFFSET, MAX_OFFSET);
-					offset = side > 0 ? Math.max(offset, room - line) : Math.min(offset, room - line);
-				}
-				if (letBy) fixed = line + offset;
+			// Under caution, single file in the running lane (or through the gap
+			// race control gives beside something in the road).
+			const laned = caution !== null && place < 0 && !rounding;
+			if (laned) {
+				fixed = laneTarget;
+				offset = laneTarget - line;
 			}
 			/** Whether it is on its way into the pits, on the line and at the speed the pits give it for that (pits.ts). */
 			let pitting = false;
-			if (!letBy && !rounding && bound && bound.across !== null) {
+			if (!rounding && bound && bound.across !== null) {
 				pitting = true;
 				fixed = bound.across;
 				offset = bound.across - line;
@@ -1284,23 +1295,6 @@ export function createRace(
 				const yields = ahead > 0 || (ahead === 0 && (!caution || cars.indexOf(other) < index));
 				if (Math.abs(room) > MAX_OFFSET + 0.3 && yields)
 					limit = Math.min(limit, Math.max(0, other.speed) - 1);
-			}
-			// And alongside a tow truck, going by it, keep clear of its side all
-			// the way past: where the road runs out for that, drop back behind it.
-			for (const end of recovery.onTrack) {
-				const ahead = along(car.sample, end.sample);
-				const apart = car.across - end.across;
-				const need = BESIDE_TRUCK + end.wide;
-				if (Math.abs(ahead) >= 5 || Math.abs(apart) >= need + 0.5) continue;
-				const room = end.across + (apart === 0 ? 1 : Math.sign(apart)) * need;
-				const asked = offset;
-				offset =
-					apart >= 0
-						? Math.max(offset, room - track.line[car.sample])
-						: Math.min(offset, room - track.line[car.sample]);
-				if (offset !== asked) fixed = room;
-				if (Math.abs(room) > MAX_OFFSET + 0.3 && ahead > -1)
-					limit = Math.min(limit, Math.max(0, end.speed - 1));
 			}
 			// (no further beside the line than there is road for)
 			const lineAhead = track.line[aimed(car)];
@@ -1344,7 +1338,12 @@ export function createRace(
 			// the car is going to take (plan.ts), which is across the road to
 			// where it is making for, no faster than it moves over, and then
 			// along there: beside the line, or at a place on the road.
-			if ((Math.abs(car.offset) > OFF_LINE || Math.abs(making) > OFF_LINE) && !pitting) {
+			// (Under caution, in the running lane, the lane's own pace, worked out for it once: service.ts)
+			const paced = laned && !shifted && !pitting && Math.abs(car.across - laneTarget) < 0.5;
+			if (paced) {
+				want = Math.min(lanes.pace[car.sample], lanes.pace[soon]) * fade;
+				car.planFar = 0;
+			} else if ((Math.abs(car.offset) > OFF_LINE || Math.abs(making) > OFF_LINE) && !pitting) {
 				// (thought through again a few times a second, each driver in turn, and at once if the car is past the end of the last plan)
 				let on = (car.sample - car.planFrom + n) % n;
 				const looks = Math.round((Math.abs(car.speed) * BEAT) / spacing);

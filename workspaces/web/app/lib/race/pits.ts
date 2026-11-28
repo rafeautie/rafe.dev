@@ -539,6 +539,8 @@ export function createPits(
 		1,
 		Math.max(1, rules.laps - 1)
 	);
+	/** How fast the shared picture of the road lets a car in the pits go (sim.ts), if there is one. */
+	let roadLimit: ((index: number) => number) | null = null;
 	const crews = cars.map((car, box) => ({
 		box,
 		plan: on ? 1 + Math.floor(rand() * most) : 0,
@@ -968,6 +970,7 @@ export function createPits(
 			// Nor into any part of a truck that is across its way: a car in the
 			// pits is on rails, and nothing else would stop it going through one.
 			target = Math.min(target, clearOfTrucks(car, crew));
+			if (roadLimit) target = Math.min(target, roadLimit(cars.indexOf(car)));
 			// On the way out, it does not join the track into the side of a tow
 			// truck that is out there across where it joins: it stops short until
 			// the truck has gone on.
@@ -1072,6 +1075,23 @@ export function createPits(
 
 	return {
 		lane,
+
+		/** The cars on their way through the pits, each on its rail, as parties to the shared picture of the road (occupancy.ts). */
+		rails() {
+			const out: { car: number; speed: number; rail: { x: number[]; y: number[]; along: number[]; s: number } }[] = [];
+			cars.forEach((car, index) => {
+				const crew = crews[index];
+				if (car.retired || !crew.rail || car.lane === LANE.box) return;
+				const { x, y, along } = crew.rail;
+				out.push({ car: index, speed: crew.v, rail: { x, y, along, s: crew.s } });
+			});
+			return out;
+		},
+
+		/** How fast a car in the pits may go for what is in its way by the shared picture of the road, which `limit` gives. */
+		set road(limit: ((index: number) => number) | null) {
+			roadLimit = limit;
+		},
 
 		/** How much throttle a driver may use: less while saving fuel. */
 		lift: (car: Car) => (on && crews[cars.indexOf(car)].saving ? LIFT : 1),

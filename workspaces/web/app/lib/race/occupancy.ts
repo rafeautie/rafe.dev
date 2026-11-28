@@ -60,7 +60,8 @@ export const YIELD_BRAKE = 5;
 export const YIELD_SLACK = 2;
 /** How far short of a truck's way (m) a car that gives way stops, and how far short of a closed zone. */
 export const SHORT = 2;
-export const HOLD = 12;
+/** (well back, as marshals hold a field, leaving the truck room to pull up across the road to the wreck) */
+export const HOLD = 35;
 /** Room (m) a car going by keeps from anything in a zone, either side, and so the narrowest gap it goes through. */
 export const BY = 0.45;
 export const FIT = 2 * (HALF_CAR + BY);
@@ -82,30 +83,26 @@ export function createOccupancy(track: Track) {
 	/** The parties as of the last build, by car. */
 	let parties = new Map<number, Party>();
 	/** How far each party is from the first box of each way it meets, this step (m): `${key}:${car}`. */
-	const reach = new Map<string, number>();
+	const reach = new Map<string, { d: number; box: number }>();
 
 	function project(box: Box, hint: number): Span {
-		const [cos, sin] = [Math.cos(box.angle), Math.sin(box.angle)];
+		// by its middle, and how it lies against the road there: a box the
+		// length of a truck laid along a bend follows the bend, as the truck
+		// does, rather than reaching out across it from its corners
 		const s = nearest(track, box.x, box.y, hint);
-		let [back, ahead, lo, hi, on] = [0, 0, Infinity, -Infinity, false];
-		for (const [f, w] of [
-			[1, 1],
-			[1, -1],
-			[-1, 1],
-			[-1, -1]
-		]) {
-			const px = box.x + cos * f * box.long - sin * w * box.wide;
-			const py = box.y + sin * f * box.long + cos * w * box.wide;
-			const k = nearest(track, px, py, s);
-			const d = along(s, k);
-			back = Math.max(back, -d);
-			ahead = Math.max(ahead, d);
-			const across = lateral(track, px, py, k);
-			lo = Math.min(lo, across);
-			hi = Math.max(hi, across);
-			if (Math.abs(across) < HALF_CORRIDOR) on = true;
-		}
-		return { s, back: back + step, ahead: ahead + step, lo, hi, on };
+		const across = lateral(track, box.x, box.y, s);
+		const skew = box.angle - Math.atan2(track.ty[s], track.tx[s]);
+		const [c, d] = [Math.abs(Math.cos(skew)), Math.abs(Math.sin(skew))];
+		const half = box.wide * c + box.long * d;
+		const reach = box.long * c + box.wide * d;
+		return {
+			s,
+			back: reach + step,
+			ahead: reach + step,
+			lo: across - half,
+			hi: across + half,
+			on: Math.abs(across) - half < HALF_CORRIDOR
+		};
 	}
 
 	/** Whether a point is in a box, made bigger by `margin` all round. */
@@ -172,13 +169,19 @@ export function createOccupancy(track: Track) {
 			for (const { party, d, box } of met) {
 				const id = `${claim.key}:${party.car}`;
 				live.add(id);
-				reach.set(id, d);
+				reach.set(id, { d, box });
 				let decision = decided.get(id);
+				const stops = party.speed ** 2 / (2 * YIELD_BRAKE) - YIELD_SLACK <= d - SHORT;
+				const queued = yielding.some((other) => overlapping(other, party));
 				if (!decision) {
-					const stops = party.speed ** 2 / (2 * YIELD_BRAKE) - YIELD_SLACK <= d - SHORT;
-					const queued = yielding.some((other) => overlapping(other, party));
 					decision = { yields: stops || queued, box };
 					decided.set(id, decision);
+				} else if (!decision.yields && (queued || (stops && d > SHORT))) {
+					// One that was to go first but has since come to be able to
+					// stop short of it (held up itself, say) gives way after all:
+					// a decision only ever changes towards giving way, so the truck
+					// is never left waiting for a car that has stopped.
+					decision.yields = true;
 				}
 				if (decision.yields) yielding.push(party);
 			}
@@ -268,7 +271,9 @@ export function createOccupancy(track: Track) {
 
 		/**
 		 * How fast a party may go: no faster than stops it short of a truck's way
-		 * it gives way to, and short of any truck where it is, in its way.
+		 * it gives way to, and short of any truck where it is, in its way. (What
+		 * is lying or being worked on is a zone, gone by or stopped short of as
+		 * race control has it.)
 		 */
 		limit(party: Party) {
 			let most = Infinity;
@@ -278,9 +283,9 @@ export function createOccupancy(track: Track) {
 					const id = `${claim.key}:${party.car}`;
 					const decision = decided.get(id);
 					if (!decision?.yields) return;
-					const d = reach.get(id) ?? Infinity;
+					const d = reach.get(id)?.d ?? Infinity;
 					most = Math.min(most, Math.sqrt(2 * YIELD_BRAKE * Math.max(0, d - SHORT)));
-				} else if (claim.kind === 'body' || claim.kind === 'work') {
+				} else if (claim.kind === 'body') {
 					claim.boxes.forEach((box, b) => {
 						const d = distance(party, box, spans[index][b]);
 						if (d !== null)
@@ -302,10 +307,11 @@ export function createOccupancy(track: Track) {
 				if (claim.truck !== truck || claim.kind !== 'way') return;
 				for (const [id, decision] of decided) {
 					if (decision.yields || !id.startsWith(`${claim.key}:`)) continue;
-					const d = reach.get(id);
-					// gone by: a long way past the front of the box it met
-					if (d === undefined) continue;
-					most = Math.min(most, claim.boxes[decision.box].at - claim.boxes[decision.box].long);
+					// (one that no longer meets it has gone by)
+					const met = reach.get(id);
+					if (!met) continue;
+					const box = claim.boxes[met.box];
+					most = Math.min(most, box.at - box.long);
 				}
 				// and an older truck's claims, where they cross its way
 				for (const other of claims) {
