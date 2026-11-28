@@ -126,7 +126,10 @@ function races(id: TrackId, count: number, seeds: number[]): Tally {
 					onRoad &&
 					Math.abs(truck.speed) < 0.3 &&
 					['lift', 'approach', 'reverse'].includes(truck.doing);
-				const fits = room >= 2 * HALF_CAR + 0.5;
+				// (room for a car means room for a car, with a little either side: a
+				// truck at work at an angle across the road is measured here by its
+				// corners, wider than it is where the car goes by)
+				const fits = room >= 2 * HALF_CAR + 0.3;
 				if (truck.doing === 'held' && was[t] !== 'held') since[t] = race.time;
 				if (was[t] === 'held' && truck.doing !== 'held') {
 					tally.held.push(race.time - since[t]);
