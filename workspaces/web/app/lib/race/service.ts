@@ -1,4 +1,14 @@
-import { HALF_CORRIDOR, HALF_ROAD, clamp, triangle, type Track, type TrackId } from './track';
+import { curvature } from './line';
+import {
+	HALF_CAR,
+	HALF_CORRIDOR,
+	HALF_ROAD,
+	MAX_OFFSET,
+	clamp,
+	triangle,
+	type Track,
+	type TrackId
+} from './track';
 
 // What is off the track on its infield side, and the ways there are to drive
 // about it: the pit lane and all that is on it (pits.ts), which the tow
@@ -289,5 +299,99 @@ function build(track: Track) {
 		return measure(out);
 	}
 
-	return { ahead, place, route, drive };
+	return { ahead, place, route, drive, lanes: lanesOf(track) };
+}
+
+/**
+ * Under caution the road is shared out across its width (the way a real
+ * full-course caution runs): the tow trucks have the infield side of it, the
+ * service lane, which is where they come on from the pits and go off to them,
+ * and the field goes round single file on the rest, the running lane, and
+ * passes a truck there. At each sample: how far across the service lane
+ * reaches towards the running lane, for a truck driving down the middle of it
+ * (wider on a bend, where its back wheels cut in and its front swings out);
+ * where the middle of a car in the running lane goes; whether the two fit side
+ * by side there (where they do not, a truck on the move is not passed); and as
+ * fast as a car in the running lane can take each sample, braking for what is
+ * ahead.
+ */
+export type Lanes = {
+	serviceEdge: Float32Array;
+	running: Float32Array;
+	tight: Uint8Array;
+	pace: Float32Array;
+};
+
+/** Room (m) kept between a truck in the service lane and a car in the running lane. */
+export const LANE_GAP = 0.5;
+/** Where across the middle of a car in the running lane is, where there is room for it to be. */
+const RUNNING = 1.8;
+/** What a car in the running lane corners at, and brakes at (m/s², of the tyres' grip a little under the average car's), and the fastest it ever goes there. */
+const LANE_CORNER = 12.5;
+const LANE_BRAKE = 7;
+const LANE_TOP = 45;
+
+function lanesOf(track: Track): Lanes {
+	const { n, x, y, nx, ny } = track;
+	const wrap = (i: number) => ((i % n) + n) % n;
+	const bendAt = (i: number, across: (k: number) => number, span = 4) => {
+		const [a, b, c] = [i - span, i, i + span].map(wrap);
+		return curvature(
+			x[a] + nx[a] * across(a),
+			y[a] + ny[a] * across(a),
+			x[b] + nx[b] * across(b),
+			y[b] + ny[b] * across(b),
+			x[c] + nx[c] * across(c),
+			y[c] + ny[c] * across(c)
+		);
+	};
+	// the service lane: a truck down its middle sweeps out wider on a bend,
+	// by about its wheelbase squared over twice the radius
+	const serviceEdge = new Float32Array(n);
+	for (let i = 0; i < n; i++) {
+		const k = Math.abs(bendAt(i, () => NEARSIDE));
+		// (it steers so its front swings out as far as its back cuts in: half of it either side)
+		serviceEdge[i] = NEARSIDE + TRUCK_HALF + (WHEELBASE ** 2 * k) / 4;
+	}
+	// over the stretch a truck is in at once, the widest of it
+	const reach = Math.ceil(2 * TRUCK.long);
+	const edge = Float32Array.from(serviceEdge, (_, i) => {
+		let most = -Infinity;
+		for (let k = -reach; k <= reach; k++) most = Math.max(most, serviceEdge[wrap(i + k)]);
+		return most;
+	});
+	// the running lane, as far out as it must be to clear the service lane,
+	// eased along the lap so a car following it does not weave
+	const wanted = Float32Array.from(edge, (e) => Math.max(RUNNING, e + LANE_GAP + HALF_CAR));
+	const running = Float32Array.from(wanted, (_, i) => {
+		let most = -Infinity;
+		for (let k = -20; k <= 20; k++) most = Math.max(most, wanted[wrap(i + k)]);
+		return Math.min(MAX_OFFSET, most);
+	});
+	for (let pass = 0; pass < 4; pass++) {
+		const was = running.slice();
+		for (let i = 0; i < n; i++) {
+			running[i] = Math.min(
+				MAX_OFFSET,
+				Math.max(wanted[i], (was[wrap(i - 3)] + was[i] + was[wrap(i + 3)]) / 3)
+			);
+		}
+	}
+	const tight = Uint8Array.from(running, (r, i) =>
+		edge[i] + LANE_GAP + HALF_CAR > r + 0.01 ? 1 : 0
+	);
+	// as fast as a car can take the running lane, braking in time for each bend
+	const pace = Float32Array.from(running, (_, i) =>
+		Math.min(
+			LANE_TOP,
+			Math.sqrt(LANE_CORNER / Math.max(1e-4, Math.abs(bendAt(i, (k) => running[k], 6))))
+		)
+	);
+	for (let pass = 0; pass < 2; pass++) {
+		for (let i = 2 * n; i > 0; i--) {
+			const [here, next] = [wrap(i - 1), wrap(i)];
+			pace[here] = Math.min(pace[here], Math.sqrt(pace[next] ** 2 + 2 * LANE_BRAKE * track.step));
+		}
+	}
+	return { serviceEdge: edge, running, tight, pace };
 }
