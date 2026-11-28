@@ -161,7 +161,7 @@ export function createOccupancy(track: Track) {
 		for (let k = Math.max(0, from - stride); k < x.length; k += stride) {
 			if (at[k] - s > RAIL_SIGHT) break;
 			if (at[k] < s - NOSE) continue;
-			if (inside(box, x[k], y[k], HALF_CAR + 0.3 + 0.5)) return Math.max(-1, at[k] - s - NOSE);
+			if (inside(box, x[k], y[k], HALF_CAR + 0.3)) return Math.max(-1, at[k] - s - NOSE);
 		}
 		return null;
 	}
@@ -331,7 +331,6 @@ export function createOccupancy(track: Track) {
 						// (a truck it is level with or past it drives on away from)
 						if ('track' in party && along(party.track.sample, spans[index][b].s) <= 0) return;
 						const d = distance(party, box, spans[index][b]);
-						if ('rail' in party && d !== null && d <= -1) return;
 						if (d !== null)
 							most = Math.min(most, Math.sqrt(2 * YIELD_BRAKE * 2 * Math.max(0, d - 1)));
 					});

@@ -2091,10 +2091,20 @@ function createTruck(
 		if (vacating && Math.hypot(at.x - home.x, at.y - home.y) < 2 * TRUCK.long) {
 			const [cos, sin] = [Math.cos(at.angle), Math.sin(at.angle)];
 			for (const car of cars) {
-				if (car.retired || car.lane < LANE.in || car.speed < 0.5) continue;
+				if (car.retired || car.lane < LANE.in) continue;
 				const [dx, dy] = [car.x - at.x, car.y - at.y];
 				const fore = dx * cos + dy * sin;
-				if (fore > -32 && fore < TRUCK.long + 1 && Math.abs(dy * cos - dx * sin) < 7) return 0;
+				const side = Math.abs(dy * cos - dx * sin);
+				// (one coming down the lane behind it, and one alongside or just
+				// ahead, pulling out of its box, say, which it would swing into)
+				if (car.speed >= 0.5 && fore > -32 && fore < TRUCK.long + 1 && side < 7) return 0;
+				if (
+					car.lane !== LANE.box &&
+					fore > -TRUCK.long - NOSE &&
+					fore < 2 * TRUCK.long + NOSE &&
+					side < 7
+				)
+					return 0;
 			}
 		}
 		const { x, y, angle } = on(TRUCK.axle);
@@ -2337,6 +2347,8 @@ function createTruck(
 		 */
 		claims(): Claim[] {
 			if (stage === 'parked') return [];
+			// (nor, setting out, while it is still on its stand, off the lane)
+			if (vacating && Math.hypot(truck.x - home.x, truck.y - home.y) < 0.5) return [];
 			const out: Claim[] = [];
 			const pose = on(0);
 			const body: Box = {
