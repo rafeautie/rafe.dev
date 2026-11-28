@@ -783,25 +783,29 @@ export function createRace(
 		// Under caution what is lying and what is being worked on is gone by
 		// as race control has it (occupancy.ts), not car by car.
 		road = caution ? cars.filter((car) => !car.retired) : cars;
+		// (with nothing lying on the road and no truck out, there is nothing to share out)
+		const claims = [...recovery.claims(), ...wreckClaims(cars)];
 		parties.fill(null);
-		cars.forEach((car, index) => {
-			if (car.retired || car.lane >= PIT.in) return;
-			const to = Number.isFinite(car.spot) ? car.spot : car.across;
-			parties[index] = {
-				car: index,
-				speed: car.speed,
-				track: {
-					sample: car.sample,
-					lo: Math.min(car.across, to) - HALF_CAR,
-					hi: Math.max(car.across, to) + HALF_CAR
-				}
-			};
-		});
-		for (const party of pits.rails()) parties[party.car] = party;
-		occupancy.build(
-			[...recovery.claims(), ...wreckClaims(cars)],
-			parties.filter((party): party is Party => party !== null)
-		);
+		if (claims.length) {
+			cars.forEach((car, index) => {
+				if (car.retired || car.lane >= PIT.in) return;
+				const to = Number.isFinite(car.spot) ? car.spot : car.across;
+				parties[index] = {
+					car: index,
+					speed: car.speed,
+					track: {
+						sample: car.sample,
+						lo: Math.min(car.across, to) - HALF_CAR,
+						hi: Math.max(car.across, to) + HALF_CAR
+					}
+				};
+			});
+			for (const party of pits.rails()) parties[party.car] = party;
+			occupancy.build(
+				claims,
+				parties.filter((party): party is Party => party !== null)
+			);
+		} else occupancy.build([], []);
 		for (const car of cars) drive(car);
 		pits.step(race.time, race.time >= LIGHTS, DT);
 		recovery.step(race.time, DT);

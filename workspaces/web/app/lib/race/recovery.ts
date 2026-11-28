@@ -112,6 +112,8 @@ const READY = 12;
 const SHY_TRUCK = 0.3;
 /** Within this far (m) of where it stops to lift a wreck, it is pulling up there, and has the road there closed off for it. */
 const PULLING_UP = 40;
+/** Its way ahead is claimed as boxes its own size this far apart (m), overlapping. */
+const WAY_STEP = 4;
 /** Following a car in its way, looking this far on (m) and keeping this far behind it (m). */
 const FOLLOW_LOOK = 40;
 const FOLLOW_GAP = 3;
@@ -120,6 +122,8 @@ const DODGE_LOOK = 30;
 const DODGE_ROOM = 0.35;
 const DODGE_MOST = 1.3;
 const DODGE_RATE = 0.6;
+/** How far on (m), at the most, it checks it would touch nothing at the last moment. */
+const SWEEP_MOST = 8;
 /** Edging round a car beside its way, no faster than this (m/s). */
 const EDGE_PACE = 1.5;
 /** How near (m) any part of a car may be to where the truck is about to be. */
@@ -800,7 +804,17 @@ export function wreckClaims(cars: Car[]): Claim[] {
 			car: index,
 			key: -1 - index,
 			since: 0,
-			boxes: [{ x, y, angle: car.body.getAngle(), long: NOSE + 0.2, wide: FLANK + 0.2, at: 0 }]
+			boxes: [
+				{
+					x,
+					y,
+					angle: car.body.getAngle(),
+					long: NOSE + 0.2,
+					wide: FLANK + 0.2,
+					at: 0,
+					near: car.sample
+				}
+			]
 		});
 	});
 	return out;
@@ -2004,7 +2018,8 @@ function createTruck(
 			(car) =>
 				!car.retired &&
 				!car.towed &&
-				Math.hypot(car.x - pose.x, car.y - pose.y) < TRUCK.long + reach + stopping + 4
+				Math.hypot(car.x - pose.x, car.y - pose.y) <
+					TRUCK.long + reach + Math.min(stopping, SWEEP_MOST) + 4
 		);
 		if (!near.length) return true;
 		// One up against its side already, and not out in front of it, it draws
@@ -2022,7 +2037,10 @@ function createTruck(
 				return false;
 			})
 		);
-		for (let far = 0.4; far <= 1.6 + stopping; far += 0.8) {
+		// (the last few metres only: further off, it follows what is in its way,
+		// and the road is shared out ahead of it: occupancy.ts)
+		const last = Math.min(1.6 + stopping, SWEEP_MOST);
+		for (let far = 0.4; far <= last; far += 0.8) {
 			// rolled about its back axles that far
 			const turned = way * far * bend;
 			const angle = pose.angle + turned;
@@ -2327,7 +2345,8 @@ function createTruck(
 				angle: pose.angle,
 				long: TRUCK.long + 0.3,
 				wide: TRUCK_HALF + 0.2,
-				at: 0
+				at: 0,
+				near: truck.sample
 			};
 			const self = (index + 1) * 1e6;
 			out.push({ kind: 'body', truck: index, car: -1, key: self, since: 0, boxes: [body] });
@@ -2380,7 +2399,7 @@ function createTruck(
 				// (from its front on: what it stands on now is its body's claim, and
 				// a car right behind it is no more in its way than it is in the car's)
 				const first = from + 2 * TRUCK.long + 0.5;
-				for (let d = first; d <= Math.min(path.length, from + horizon + first); d += 2) {
+				for (let d = first; d <= Math.min(path.length, from + horizon + first); d += WAY_STEP) {
 					const [px, py, h] = pointOn(path, d);
 					const face = back ? h + Math.PI : h;
 					// (the way is the axle it is steered by going forwards, and the back axles backing up)

@@ -20,7 +20,16 @@ import { HALF_CAR, HALF_ROAD, HALF_CORRIDOR, NOSE, lateral, nearest, type Track 
 // yields too, rather than be waited for by a truck it can never reach.
 
 /** A rectangle in the world, by its middle, the way it faces and half its length and width; `at` is how far along its owner's way it is (m). */
-export type Box = { x: number; y: number; angle: number; long: number; wide: number; at: number };
+export type Box = {
+	x: number;
+	y: number;
+	angle: number;
+	long: number;
+	wide: number;
+	at: number;
+	/** The track sample it is near, if its owner knows: where to start looking for it from. */
+	near?: number;
+};
 
 export type ClaimKind = 'wreck' | 'work' | 'body' | 'way';
 
@@ -42,7 +51,12 @@ type Span = { s: number; back: number; ahead: number; lo: number; hi: number; on
 /** Something that may have to give way to a truck's way: a car on the track, or one on its way through the pits. */
 export type Party =
 	| { car: number; speed: number; track: { sample: number; lo: number; hi: number } }
-	| { car: number; speed: number; rail: { x: number[]; y: number[]; along: number[]; s: number } };
+	| {
+			car: number;
+			speed: number;
+			/** Its way through the pits, how far along it it is, and the point of it it is at, to look on from. */
+			rail: { x: number[]; y: number[]; along: number[]; s: number; at: number };
+	  };
 
 /** A stretch of road with something lying or being worked on in it: where it starts and ends, the gap beside it, and whether a car gets through that. */
 export type Zone = {
@@ -67,6 +81,8 @@ export const BY = 0.45;
 export const FIT = 2 * (HALF_CAR + BY);
 /** Slower than this (m/s), a car is stopped: not coming, and not waited for. */
 export const STOPPED = 0.3;
+/** How far ahead (m) a car in the pits, going at the lane's speed, looks along its way. */
+const RAIL_SIGHT = 60;
 /** The furthest ahead (m) anyone looks at the road. */
 export const SIGHT = 150;
 
@@ -132,11 +148,20 @@ export function createOccupancy(track: Track) {
 			if (rel + span.ahead < -NOSE) return null;
 			return Math.max(-1, rel - span.back - NOSE);
 		}
-		const { x, y, along: at, s } = party.rail;
-		for (let k = 0; k < x.length; k++) {
-			if (at[k] - s > SIGHT) break;
+		const { x, y, along: at, s, at: from } = party.rail;
+		// (a box nowhere near where it is going is not in its way)
+		const k0 = Math.min(Math.max(0, from), x.length - 1);
+		if (Math.hypot(box.x - x[k0], box.y - y[k0]) > SIGHT + box.long + NOSE) return null;
+		if (Math.hypot(box.x - x[k0], box.y - y[k0]) > RAIL_SIGHT + box.long + NOSE) return null;
+		// (along it a metre at a time: its points are closer than that)
+		const stride = Math.max(
+			1,
+			Math.round(1 / Math.max(0.05, at[Math.min(k0 + 1, at.length - 1)] - at[k0]))
+		);
+		for (let k = Math.max(0, from - stride); k < x.length; k += stride) {
+			if (at[k] - s > RAIL_SIGHT) break;
 			if (at[k] < s - NOSE) continue;
-			if (inside(box, x[k], y[k], HALF_CAR + 0.3)) return Math.max(-1, at[k] - s - NOSE);
+			if (inside(box, x[k], y[k], HALF_CAR + 0.3 + 0.5)) return Math.max(-1, at[k] - s - NOSE);
 		}
 		return null;
 	}
@@ -254,8 +279,9 @@ export function createOccupancy(track: Track) {
 	return {
 		/** Takes in this step's claims and parties, and works out the zones and who gives way to whom. Call each step before anyone moves. */
 		build(next: Claim[], who: Party[]) {
+			if (!next.length && !claims.length) return;
 			claims = next;
-			const hint = (box: Box) => nearest(track, box.x, box.y);
+			const hint = (box: Box) => box.near ?? nearest(track, box.x, box.y);
 			spans = claims.map((claim) => {
 				let last = -1;
 				return claim.boxes.map((box) => {

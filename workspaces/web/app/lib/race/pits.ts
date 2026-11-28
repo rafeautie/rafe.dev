@@ -972,13 +972,13 @@ export function createPits(
 			const out: {
 				car: number;
 				speed: number;
-				rail: { x: number[]; y: number[]; along: number[]; s: number };
+				rail: { x: number[]; y: number[]; along: number[]; s: number; at: number };
 			}[] = [];
 			cars.forEach((car, index) => {
 				const crew = crews[index];
 				if (car.retired || !crew.rail) return;
 				const { x, y, along } = crew.rail;
-				out.push({ car: index, speed: crew.v, rail: { x, y, along, s: crew.s } });
+				out.push({ car: index, speed: crew.v, rail: { x, y, along, s: crew.s, at: crew.at } });
 			});
 			return out;
 		},

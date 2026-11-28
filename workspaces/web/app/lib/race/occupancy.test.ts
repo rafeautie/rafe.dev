@@ -81,7 +81,7 @@ describe('who gives way to a truck crossing the road', () => {
 				ys.push(b.y);
 				along.push(k * track.step);
 			}
-			return { x: xs, y: ys, along, s: 0 };
+			return { x: xs, y: ys, along, s: 0, at: 0 };
 		};
 		road.build([crossing(1, S)], [{ car: 3, speed: 6, rail: rail(S - 40) }]);
 		expect(road.decision(1, 3)?.yields).toBe(true);
