@@ -1052,6 +1052,8 @@ export function createRace(
 			let laneTarget = lanes.running[aimed(car)];
 			let shifted = false;
 			let funnel = false;
+			/** The gap it is to go through, beside the nearest open zone ahead: how far across from and to, and how far off it is (NaN with none). */
+			let throughGap = { lo: -Infinity, hi: Infinity, d0: NaN };
 			if (caution && car.lane < PIT.in) {
 				let placed = false;
 				for (const zone of occupancy.zonesAhead(car.sample)) {
@@ -1064,6 +1066,7 @@ export function createRace(
 							const there = lo <= hi ? clamp(laneTarget, lo, hi) : (lo + hi) / 2;
 							shifted = Math.abs(there - laneTarget) > 0.05;
 							laneTarget = there;
+							throughGap = { lo: Math.min(lo, hi), hi: Math.max(lo, hi), d0: zone.d0 };
 						}
 						limit = Math.min(
 							limit,
@@ -1240,7 +1243,12 @@ export function createRace(
 			}
 			/** Whether it is on its way into the pits, on the line and at the speed the pits give it for that (pits.ts). */
 			let pitting = false;
-			if (!rounding && bound && bound.across !== null) {
+			// (on its way into the pits, though, it keeps to the gap race control
+			// has given beside a wreck ahead, until it is by it)
+			const inGap = (across: number) =>
+				!Number.isFinite(throughGap.d0) ||
+				(across >= throughGap.lo - 0.3 && across <= throughGap.hi + 0.3);
+			if (!rounding && bound && bound.across !== null && inGap(bound.across)) {
 				pitting = true;
 				fixed = bound.across;
 				offset = bound.across - line;

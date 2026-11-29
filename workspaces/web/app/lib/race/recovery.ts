@@ -1664,10 +1664,13 @@ function createTruck(
 
 	/** Whether the other truck is coming by on the track, or has just gone by, where this one comes out: with wrecks on, as like as not. */
 	function passing() {
+		// (one at work there, or stopped, is not passing: if its work is in
+		// this one's way, the road picture says so, and this one waits for it)
 		return yard.trucks.some(
 			(other) =>
 				other !== truck &&
 				other.across > -HALF_CORRIDOR &&
+				Math.abs(other.speed) > 0.5 &&
 				(ahead(other.sample, gate) < 60 || ahead(gate, other.sample) < 25)
 		);
 	}
@@ -2369,8 +2372,11 @@ function createTruck(
 			const target =
 				stage === 'lift'
 					? (wreck ?? carried?.car ?? null)
-					: // (and pulling up to it: race control has the road closed off there in time)
-						stage === 'approach' && !segments.length && way && way.length - gone < PULLING_UP
+					: // (and pulling up to it, or backing up to it: race control has the
+						// road between closed off there in time)
+						stage === 'approach' &&
+						  way &&
+						  (backing || (!segments.length && way.length - gone < PULLING_UP))
 						? wreck
 						: null;
 			if (target) {
