@@ -42,6 +42,13 @@
 			"name": "RACE_LIMIT",
 			"namespace_id": "1010",
 			"simple": { "limit": 30, "period": 60 }
+		},
+		// Caps how often one address can read /widget.json. The answer is
+		// cached for a minute anyway; this turns away a script that loops.
+		{
+			"name": "WIDGET_LIMIT",
+			"namespace_id": "1020",
+			"simple": { "limit": 20, "period": 60 }
 		}
 	],
 	"observability": {
