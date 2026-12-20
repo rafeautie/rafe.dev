@@ -17,6 +17,7 @@ import { Route as PhotographyRouteImport } from './routes/photography'
 import { Route as SeenRouteImport } from './routes/seen'
 import { Route as ShmoneyRouteImport } from './routes/shmoney'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as WidgetDotjsonRouteImport } from './routes/widget[.]json'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAuthRouteImport } from './routes/admin/auth'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
@@ -71,6 +72,11 @@ const ShmoneyRoute = ShmoneyRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WidgetDotjsonRoute = WidgetDotjsonRouteImport.update({
+  id: '/widget.json',
+  path: '/widget.json',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -158,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/seen': typeof SeenRoute
   '/shmoney': typeof ShmoneyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/widget.json': typeof WidgetDotjsonRoute
   '/admin/auth': typeof AdminAuthRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/logout': typeof AdminLogoutRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/seen': typeof SeenRoute
   '/shmoney': typeof ShmoneyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/widget.json': typeof WidgetDotjsonRoute
   '/admin/auth': typeof AdminAuthRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/logout': typeof AdminLogoutRoute
@@ -208,6 +216,7 @@ export interface FileRoutesById {
   '/seen': typeof SeenRoute
   '/shmoney': typeof ShmoneyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/widget.json': typeof WidgetDotjsonRoute
   '/admin/auth': typeof AdminAuthRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/logout': typeof AdminLogoutRoute
@@ -235,6 +244,7 @@ export interface FileRouteTypes {
     | '/seen'
     | '/shmoney'
     | '/sitemap.xml'
+    | '/widget.json'
     | '/admin/auth'
     | '/admin/login'
     | '/admin/logout'
@@ -259,6 +269,7 @@ export interface FileRouteTypes {
     | '/seen'
     | '/shmoney'
     | '/sitemap.xml'
+    | '/widget.json'
     | '/admin/auth'
     | '/admin/login'
     | '/admin/logout'
@@ -284,6 +295,7 @@ export interface FileRouteTypes {
     | '/seen'
     | '/shmoney'
     | '/sitemap.xml'
+    | '/widget.json'
     | '/admin/auth'
     | '/admin/login'
     | '/admin/logout'
@@ -310,6 +322,7 @@ export interface RootRouteChildren {
   SeenRoute: typeof SeenRoute
   ShmoneyRoute: typeof ShmoneyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  WidgetDotjsonRoute: typeof WidgetDotjsonRoute
   RaceSandboxRoute: typeof RaceSandboxRoute
   WritingSlugRoute: typeof WritingSlugRoute
   WritingFeedDotxmlRoute: typeof WritingFeedDotxmlRoute
@@ -373,6 +386,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/widget.json': {
+      id: '/widget.json'
+      path: '/widget.json'
+      fullPath: '/widget.json'
+      preLoaderRoute: typeof WidgetDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -522,6 +542,7 @@ const rootRouteChildren: RootRouteChildren = {
   SeenRoute: SeenRoute,
   ShmoneyRoute: ShmoneyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  WidgetDotjsonRoute: WidgetDotjsonRoute,
   RaceSandboxRoute: RaceSandboxRoute,
   WritingSlugRoute: WritingSlugRoute,
   WritingFeedDotxmlRoute: WritingFeedDotxmlRoute,
