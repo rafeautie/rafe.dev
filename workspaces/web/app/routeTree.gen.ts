@@ -23,9 +23,6 @@ import { Route as AdminAuthRouteImport } from './routes/admin/auth'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as AdminLogoutRouteImport } from './routes/admin/logout'
 import { Route as AdminPhotosRouteImport } from './routes/admin/photos'
-import { Route as AdminRaceRouteImport } from './routes/admin/race'
-import { Route as RaceIndexRouteImport } from './routes/race/index'
-import { Route as RaceSandboxRouteImport } from './routes/race/sandbox'
 import { Route as WritingIndexRouteImport } from './routes/writing/index'
 import { Route as WritingSlugRouteImport } from './routes/writing/$slug'
 import { Route as WritingFeedDotxmlRouteImport } from './routes/writing/feed[.]xml'
@@ -104,21 +101,6 @@ const AdminPhotosRoute = AdminPhotosRouteImport.update({
   path: '/photos',
   getParentRoute: () => AdminRouteRoute,
 } as any)
-const AdminRaceRoute = AdminRaceRouteImport.update({
-  id: '/race',
-  path: '/race',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const RaceIndexRoute = RaceIndexRouteImport.update({
-  id: '/race/',
-  path: '/race/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RaceSandboxRoute = RaceSandboxRouteImport.update({
-  id: '/race/sandbox',
-  path: '/race/sandbox',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const WritingIndexRoute = WritingIndexRouteImport.update({
   id: '/writing/',
   path: '/writing/',
@@ -169,12 +151,9 @@ export interface FileRoutesByFullPath {
   '/admin/login': typeof AdminLoginRoute
   '/admin/logout': typeof AdminLogoutRoute
   '/admin/photos': typeof AdminPhotosRoute
-  '/admin/race': typeof AdminRaceRoute
-  '/race/sandbox': typeof RaceSandboxRoute
   '/writing/$slug': typeof WritingSlugRoute
   '/writing/feed.xml': typeof WritingFeedDotxmlRoute
   '/admin/': typeof AdminIndexRoute
-  '/race/': typeof RaceIndexRoute
   '/writing/': typeof WritingIndexRoute
   '/admin/writing/$slug': typeof AdminWritingSlugRoute
   '/admin/stats/': typeof AdminStatsIndexRoute
@@ -194,12 +173,9 @@ export interface FileRoutesByTo {
   '/admin/login': typeof AdminLoginRoute
   '/admin/logout': typeof AdminLogoutRoute
   '/admin/photos': typeof AdminPhotosRoute
-  '/admin/race': typeof AdminRaceRoute
-  '/race/sandbox': typeof RaceSandboxRoute
   '/writing/$slug': typeof WritingSlugRoute
   '/writing/feed.xml': typeof WritingFeedDotxmlRoute
   '/admin': typeof AdminIndexRoute
-  '/race': typeof RaceIndexRoute
   '/writing': typeof WritingIndexRoute
   '/admin/writing/$slug': typeof AdminWritingSlugRoute
   '/admin/stats': typeof AdminStatsIndexRoute
@@ -221,12 +197,9 @@ export interface FileRoutesById {
   '/admin/login': typeof AdminLoginRoute
   '/admin/logout': typeof AdminLogoutRoute
   '/admin/photos': typeof AdminPhotosRoute
-  '/admin/race': typeof AdminRaceRoute
-  '/race/sandbox': typeof RaceSandboxRoute
   '/writing/$slug': typeof WritingSlugRoute
   '/writing/feed.xml': typeof WritingFeedDotxmlRoute
   '/admin/': typeof AdminIndexRoute
-  '/race/': typeof RaceIndexRoute
   '/writing/': typeof WritingIndexRoute
   '/admin/writing/$slug': typeof AdminWritingSlugRoute
   '/admin/stats/': typeof AdminStatsIndexRoute
@@ -249,12 +222,9 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/admin/logout'
     | '/admin/photos'
-    | '/admin/race'
-    | '/race/sandbox'
     | '/writing/$slug'
     | '/writing/feed.xml'
     | '/admin/'
-    | '/race/'
     | '/writing/'
     | '/admin/writing/$slug'
     | '/admin/stats/'
@@ -274,12 +244,9 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/admin/logout'
     | '/admin/photos'
-    | '/admin/race'
-    | '/race/sandbox'
     | '/writing/$slug'
     | '/writing/feed.xml'
     | '/admin'
-    | '/race'
     | '/writing'
     | '/admin/writing/$slug'
     | '/admin/stats'
@@ -300,12 +267,9 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/admin/logout'
     | '/admin/photos'
-    | '/admin/race'
-    | '/race/sandbox'
     | '/writing/$slug'
     | '/writing/feed.xml'
     | '/admin/'
-    | '/race/'
     | '/writing/'
     | '/admin/writing/$slug'
     | '/admin/stats/'
@@ -323,10 +287,8 @@ export interface RootRouteChildren {
   ShmoneyRoute: typeof ShmoneyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   WidgetDotjsonRoute: typeof WidgetDotjsonRoute
-  RaceSandboxRoute: typeof RaceSandboxRoute
   WritingSlugRoute: typeof WritingSlugRoute
   WritingFeedDotxmlRoute: typeof WritingFeedDotxmlRoute
-  RaceIndexRoute: typeof RaceIndexRoute
   WritingIndexRoute: typeof WritingIndexRoute
 }
 
@@ -430,27 +392,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPhotosRouteImport
       parentRoute: typeof AdminRouteRoute
     }
-    '/admin/race': {
-      id: '/admin/race'
-      path: '/race'
-      fullPath: '/admin/race'
-      preLoaderRoute: typeof AdminRaceRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/race/': {
-      id: '/race/'
-      path: '/race'
-      fullPath: '/race/'
-      preLoaderRoute: typeof RaceIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/race/sandbox': {
-      id: '/race/sandbox'
-      path: '/race/sandbox'
-      fullPath: '/race/sandbox'
-      preLoaderRoute: typeof RaceSandboxRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/writing/': {
       id: '/writing/'
       path: '/writing'
@@ -508,7 +449,6 @@ interface AdminRouteRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AdminLogoutRoute: typeof AdminLogoutRoute
   AdminPhotosRoute: typeof AdminPhotosRoute
-  AdminRaceRoute: typeof AdminRaceRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminWritingSlugRoute: typeof AdminWritingSlugRoute
   AdminStatsIndexRoute: typeof AdminStatsIndexRoute
@@ -521,7 +461,6 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AdminLogoutRoute: AdminLogoutRoute,
   AdminPhotosRoute: AdminPhotosRoute,
-  AdminRaceRoute: AdminRaceRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminWritingSlugRoute: AdminWritingSlugRoute,
   AdminStatsIndexRoute: AdminStatsIndexRoute,
@@ -543,10 +482,8 @@ const rootRouteChildren: RootRouteChildren = {
   ShmoneyRoute: ShmoneyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   WidgetDotjsonRoute: WidgetDotjsonRoute,
-  RaceSandboxRoute: RaceSandboxRoute,
   WritingSlugRoute: WritingSlugRoute,
   WritingFeedDotxmlRoute: WritingFeedDotxmlRoute,
-  RaceIndexRoute: RaceIndexRoute,
   WritingIndexRoute: WritingIndexRoute,
 }
 export const routeTree = rootRouteImport

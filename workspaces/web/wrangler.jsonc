@@ -3,8 +3,7 @@
 	"name": "rafe-dev",
 	"compatibility_date": "2026-01-31",
 	"compatibility_flags": ["nodejs_compat"],
-	// TanStack Start's handler, plus the Durable Object behind /race
-	"main": "./app/server.ts",
+	"main": "@tanstack/react-start/server-entry",
 	// Served at rafe.dev only.
 	"workers_dev": false,
 	"preview_urls": false,
@@ -21,12 +20,6 @@
 			"database_name": "rafe-dev-stats"
 		}
 	],
-	// RaceRoom: the one room everybody at /race is connected to. It runs each
-	// race, keeps the cycle's clock on an alarm, and holds the viewers'
-	// sockets (lib/race/room.server.ts).
-	"durable_objects": {
-		"bindings": [{ "name": "RACE_ROOM", "class_name": "RaceRoom" }]
-	},
 	"ratelimits": [
 		// Caps how often one address can report visits to /seen, so a script
 		// cannot flood the stats. The address is only the counter's key, never
@@ -35,13 +28,6 @@
 			"name": "SEEN_LIMIT",
 			"namespace_id": "1001",
 			"simple": { "limit": 120, "period": 60 }
-		},
-		// Caps how often one address can connect to the race room, since
-		// every connection wakes it.
-		{
-			"name": "RACE_LIMIT",
-			"namespace_id": "1010",
-			"simple": { "limit": 30, "period": 60 }
 		},
 		// Caps how often one address can read /widget.json. The answer is
 		// cached for a minute anyway; this turns away a script that loops.
@@ -69,7 +55,8 @@
 	// The TheRaceGame Durable Object was removed with the games feature. v1
 	// created the class (still live in production); v2 deletes the class and
 	// all of its Durable Objects. A deploy cannot drop a DO class without an
-	// explicit delete-class migration. v3 adds the /race room.
+	// explicit delete-class migration. v3 added the /race room and v4 deletes it
+	// along with what it stored; its code is on the archive/race branch.
 	"migrations": [
 		{
 			"tag": "v1",
@@ -82,6 +69,10 @@
 		{
 			"tag": "v3",
 			"new_sqlite_classes": ["RaceRoom"]
+		},
+		{
+			"tag": "v4",
+			"deleted_classes": ["RaceRoom"]
 		}
 	]
 }

@@ -1,6 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { env } from 'cloudflare:workers';
 import { DAY } from '~/lib/stats/report';
 import { readVisits } from '~/lib/stats/summary.server';
 import { zoneOffset } from '~/lib/stats/zone';
@@ -112,45 +111,4 @@ export const getPhotosSummary = createServerFn({ method: 'GET' }).handler(async 
 export const getVisitsSummary = createServerFn({ method: 'GET' }).handler(async () => {
 	await requireToken();
 	return readVisits(requestTimeZone());
-});
-
-// ---------------------------------------------------------------- race
-
-const RACES_SHOWN = 5;
-const RACES_CHARTED = 20;
-
-export const getRaceSummary = createServerFn({ method: 'GET' }).handler(async () => {
-	await requireToken();
-	const view = await env.RACE_ROOM.getByName('race').adminView('');
-	const { loop, history } = view;
-	const week = Date.now() - 7 * DAY;
-	return {
-		round: loop.round,
-		phase: loop.phase,
-		paused: loop.paused,
-		endsAt: loop.endsAt,
-		// the room's clock, so the page can count down by it
-		now: loop.now,
-		watching: loop.viewers,
-		watchingPlayers: loop.players,
-		pools: loop.pools,
-		// the room lists at most 100, most recently seen first
-		playersThisWeek: view.players.filter((player) => player.seen >= week).length,
-		run: history.totals.run,
-		net: history.totals.net,
-		staked: history.totals.staked,
-		// newest first; a race still running is left out until it has been shown
-		races: history.races.slice(0, RACES_SHOWN).map((race) => ({
-			round: race.round,
-			started: race.started,
-			voided: race.voided,
-			podium: race.order.slice(0, 3),
-			net: race.net
-		})),
-		// the house's take, race by race, oldest first
-		nets: history.races
-			.slice(0, RACES_CHARTED)
-			.reverse()
-			.map((race) => ({ round: race.round, net: race.net, voided: race.voided }))
-	};
 });
