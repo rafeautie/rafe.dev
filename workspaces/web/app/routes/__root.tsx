@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
+import { createRootRoute, HeadContent, Outlet, Scripts, useLocation } from '@tanstack/react-router';
 import { Toaster } from 'sonner';
 import '../styles/app.css';
 import faviconUrl from '../assets/favicon.png?url';
@@ -33,6 +33,9 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
+	// /admin brings its own <main>, beside its navigation
+	const admin = useLocation({ select: (location) => location.pathname.startsWith('/admin') });
+	const Content = admin ? 'div' : 'main';
 	// visits, for /admin/stats
 	useVisitTracking();
 	return (
@@ -43,10 +46,10 @@ function RootComponent() {
 				<HeadContent />
 			</head>
 			<body>
-				<main>
+				<Content>
 					<Toaster position="top-right" />
 					<Outlet />
-				</main>
+				</Content>
 				<Scripts />
 			</body>
 		</html>

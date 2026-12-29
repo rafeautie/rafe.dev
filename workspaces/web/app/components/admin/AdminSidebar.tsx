@@ -50,7 +50,7 @@ export function AdminSidebar() {
 	return (
 		<Sidebar collapsible="icon" className="[view-transition-name:admin-sidebar]">
 			<SidebarHeader className={sidebarTop}>
-				<SlashNav className={foldAway}>
+				<SlashNav className={cn(foldAway, '-m-1 p-1 group-data-[collapsible=icon]:invisible')}>
 					<Link href="/">rafe</Link>
 					{/* on the overview itself it is where you are, not a way there, as in
 					    the page's header */}
@@ -68,31 +68,33 @@ export function AdminSidebar() {
 
 			<SidebarContent>
 				<SidebarGroup className={sidebarMenu}>
-					<SidebarMenu aria-label="Admin" className="gap-0.5">
-						{ADMIN_PAGES.map(({ href, label, icon: Icon }) => {
-							const active = current(href);
-							return (
-								<SidebarMenuItem key={href}>
-									<SidebarMenuButton
-										isActive={active}
-										tooltip={label}
-										className={sidebarItem}
-										render={
-											<RouterLink
-												to={href}
-												aria-current={active ? 'page' : undefined}
-												viewTransition={PAGE_TRANSITION}
-											/>
-										}
-										onClick={() => setOpenMobile(false)}
-									>
-										<Icon />
-										<span className={foldAway}>{label}</span>
-									</SidebarMenuButton>
-								</SidebarMenuItem>
-							);
-						})}
-					</SidebarMenu>
+					<nav aria-label="Admin">
+						<SidebarMenu className="gap-0.5">
+							{ADMIN_PAGES.map(({ href, label, icon: Icon }) => {
+								const active = current(href);
+								return (
+									<SidebarMenuItem key={href}>
+										<SidebarMenuButton
+											isActive={active}
+											tooltip={label}
+											className={sidebarItem}
+											render={
+												<RouterLink
+													to={href}
+													aria-current={active ? 'page' : undefined}
+													viewTransition={PAGE_TRANSITION}
+												/>
+											}
+											onClick={() => setOpenMobile(false)}
+										>
+											<Icon />
+											<span className={foldAway}>{label}</span>
+										</SidebarMenuButton>
+									</SidebarMenuItem>
+								);
+							})}
+						</SidebarMenu>
+					</nav>
 				</SidebarGroup>
 			</SidebarContent>
 

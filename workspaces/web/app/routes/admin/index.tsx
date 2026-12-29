@@ -84,7 +84,7 @@ function SignIn() {
 				Sign in with GitHub
 			</Button>
 			{signin && Object.hasOwn(SIGN_IN_ERRORS, signin) && (
-				<p className="text-sm text-foreground/50">{SIGN_IN_ERRORS[signin]}</p>
+				<p className="text-sm text-foreground/60">{SIGN_IN_ERRORS[signin]}</p>
 			)}
 		</div>
 	);
@@ -125,9 +125,12 @@ function Overview({ overview }: { overview: OverviewData }) {
 					{/* what is happening now, then how the week went, then the content */}
 					<TrafficCard loaded={visits} className="@2xl:col-span-2 @4xl:col-span-4" />
 					<ReadersCard loaded={visits} className="@4xl:col-span-2" />
-					<WritingCard loaded={writing} className="@4xl:col-span-2" />
+					{/* the two content cards stack, to stand as tall as the list beside them */}
+					<div className="flex flex-col gap-4 @2xl:col-span-2 @4xl:col-span-2">
+						<WritingCard loaded={writing} />
+						<PhotosCard loaded={photos} />
+					</div>
 					<ActivityCard loaded={changes} className="@2xl:col-span-2 @4xl:col-span-4" />
-					<PhotosCard loaded={photos} className="@2xl:col-span-2 @4xl:col-span-6" />
 				</div>
 			</div>
 		</div>

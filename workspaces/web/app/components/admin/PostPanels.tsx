@@ -105,7 +105,7 @@ export function StatusCard({
 							<Button
 								variant="ghost"
 								size="xs"
-								className="text-foreground/50"
+								className="text-foreground/60"
 								onClick={() => setField('updated', '')}
 							>
 								Clear
@@ -122,7 +122,7 @@ export function StatusCard({
 				<div className="mt-2 border-t border-foreground/10 pt-3">
 					{gaps.length ? (
 						<>
-							<p className="text-foreground/50">missing</p>
+							<p className="text-foreground/60">missing</p>
 							<ul className="mt-1.5 flex flex-col gap-1">
 								{gaps.map((gap) => (
 									<li key={gap} className="flex items-center gap-2 text-foreground/70">
@@ -133,7 +133,7 @@ export function StatusCard({
 							</ul>
 						</>
 					) : (
-						<p className="flex items-center gap-2 text-foreground/50">
+						<p className="flex items-center gap-2 text-foreground/60">
 							<CheckIcon className="size-3.5" />
 							nothing missing
 						</p>
@@ -162,7 +162,7 @@ export function StatusCard({
 export function Row({ label, children }: { label: string; children: ReactNode }) {
 	return (
 		<div className="flex min-h-8 items-center justify-between gap-3">
-			<span className="shrink-0 text-foreground/50">{label}</span>
+			<span className="shrink-0 text-foreground/60">{label}</span>
 			{children}
 		</div>
 	);
@@ -196,13 +196,13 @@ export function PreviewCard({
 						{fields.image ? (
 							<img src={imageSrc} alt={fields.imageAlt} className="size-full object-cover" />
 						) : (
-							<span className="flex items-center gap-1.5 text-xs text-foreground/40">
+							<span className="flex items-center gap-1.5 text-xs text-foreground/60">
 								<ImageIcon className="size-3.5" />a photo from the site
 							</span>
 						)}
 					</div>
 					<div className="border-t border-foreground/10 px-3 py-2">
-						<p className="text-xs text-foreground/40">rafe.dev</p>
+						<p className="text-xs text-foreground/60">rafe.dev</p>
 						<p className="truncate font-medium">{fields.title || 'Untitled'}</p>
 						<p className="line-clamp-2 text-xs text-foreground/60">
 							{fields.description || 'No description'}
@@ -291,7 +291,7 @@ export function VersionsCard({
 						: 'Showing an older version. Publish to bring it back.'}
 				</CardDescription>
 				<CardAction>
-					<span className="text-foreground/50 tabular-nums">{versions.length}</span>
+					<span className="text-foreground/60 tabular-nums">{versions.length}</span>
 				</CardAction>
 			</CardHeader>
 			<CardContent className="px-0 group-data-[size=sm]/card:px-0">
@@ -324,7 +324,7 @@ export function VersionsCard({
 									>
 										{whatChanged(commit.message)}
 									</span>
-									<TimeAgo at={commit.date} className="shrink-0 text-xs text-foreground/50" />
+									<TimeAgo at={commit.date} className="shrink-0 text-xs text-foreground/60" />
 								</button>
 							</li>
 						);
@@ -335,7 +335,7 @@ export function VersionsCard({
 						<Button
 							variant="ghost"
 							size="sm"
-							className="w-full text-foreground/50"
+							className="w-full text-foreground/60"
 							onClick={() => setAll(true)}
 						>
 							Show all {versions.length}

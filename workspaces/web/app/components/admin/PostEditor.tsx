@@ -66,7 +66,9 @@ export function usePostEditor({
 		contentType: 'markdown',
 		editorProps: {
 			attributes: {
-				class: 'post prose max-w-none prose-neutral sm:prose-lg min-h-64 focus:outline-none'
+				class:
+					'post prose max-w-none prose-neutral sm:prose-lg min-h-64 focus:outline-none focus-visible:shadow-[-0.75rem_0_0_-0.625rem_color-mix(in_oklab,var(--foreground)_60%,transparent)]',
+				'aria-label': 'Post body'
 			},
 			handleDrop: (view, event, _slice, moved) => {
 				const files = imageFiles(event.dataTransfer);
@@ -118,11 +120,14 @@ function imageFiles(data: DataTransfer | null) {
 export function EditorToolbar({
 	editor,
 	onImages,
-	end
+	end,
+	markdown = false
 }: {
 	editor: Editor | null;
 	onImages: (files: File[]) => void;
 	end?: ReactNode;
+	// the body is being edited as Markdown, rather than still loading
+	markdown?: boolean;
 }) {
 	const state = useEditorState({
 		editor,
@@ -163,7 +168,7 @@ export function EditorToolbar({
 
 	return (
 		<div className="flex items-center gap-2 rounded-lg border border-foreground/10 bg-background p-1 shadow-xs">
-			<div className="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto [&>*]:shrink-0">
+			<div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
 				{editor ? (
 					<>
 						{tool('Heading', <Heading2Icon />, state?.h2, () =>
@@ -236,7 +241,9 @@ export function EditorToolbar({
 						</Button>
 					</>
 				) : (
-					<span className="px-1.5 text-sm text-foreground/50">Editing as Markdown</span>
+					<span className="px-1.5 text-sm text-foreground/60">
+						{markdown ? 'Editing as Markdown' : 'Loading the editor…'}
+					</span>
 				)}
 			</div>
 			{end && <div className="shrink-0">{end}</div>}

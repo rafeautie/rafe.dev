@@ -409,26 +409,33 @@ function PostForm({
 				<div className="mt-8 grid gap-8 sm:mt-10 @4xl:grid-cols-[minmax(0,1fr)_17rem] @4xl:gap-10 @5xl:grid-cols-[minmax(0,1fr)_19rem]">
 					<article className="min-w-0">
 						<div>
-							<Input
+							<Textarea
 								aria-label="Title"
 								placeholder="Title"
 								value={fields.title}
-								onChange={(event) => setField('title', event.target.value)}
-								className="h-auto rounded-none border-0 px-0 py-0 text-4xl font-semibold tracking-tight shadow-none focus-visible:ring-0 sm:text-5xl md:text-4xl md:sm:text-5xl dark:bg-transparent"
+								rows={1}
+								onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
+								onChange={(event) => setField('title', event.target.value.replace(/\n/g, ' '))}
+								className="h-auto min-h-0 resize-none rounded-none border-0 px-0 py-0 text-4xl font-semibold tracking-tight shadow-none focus-visible:shadow-[0_2px_0_0_color-mix(in_oklab,var(--foreground)_60%,transparent)] focus-visible:ring-0 sm:text-5xl md:text-4xl md:sm:text-5xl dark:bg-transparent"
 							/>
-							<Input
+							<Textarea
 								aria-label="Description"
 								placeholder="A line about the post"
 								value={fields.description}
-								onChange={(event) => setField('description', event.target.value)}
-								className="mt-3 h-auto rounded-none border-0 px-0 py-0 text-lg text-foreground/60 shadow-none focus-visible:ring-0 md:text-lg dark:bg-transparent"
+								rows={1}
+								onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
+								onChange={(event) =>
+									setField('description', event.target.value.replace(/\n/g, ' '))
+								}
+								className="mt-3 h-auto min-h-0 resize-none rounded-none border-0 px-0 py-0 text-lg text-foreground/60 shadow-none focus-visible:shadow-[0_2px_0_0_color-mix(in_oklab,var(--foreground)_60%,transparent)] focus-visible:ring-0 md:text-lg dark:bg-transparent"
 							/>
 						</div>
 						{/* the formatting bar rides along under the rail while the post scrolls */}
-						<div className="z-10 mt-8 bg-background py-2 lg:sticky lg:top-[57px]">
+						<div className="z-10 mt-8 bg-background py-2 sm:sticky sm:top-[57px]">
 							<EditorToolbar
 								editor={markdownMode ? null : editor}
 								onImages={insertImages}
+								markdown={markdownMode}
 								end={
 									<Toggle
 										size="sm"
@@ -450,7 +457,7 @@ function PostForm({
 							{markdownMode ? (
 								<>
 									{!lossless && (
-										<p className="mb-4 text-sm text-foreground/50">
+										<p className="mb-4 text-sm text-foreground/60">
 											This post uses Markdown the visual editor would lose (a table or inline HTML,
 											say), so it opens as Markdown.
 										</p>
@@ -484,8 +491,8 @@ function PostForm({
 							address={
 								isNew && (
 									<div className="flex flex-col gap-1.5 py-1">
-										<span className="text-foreground/50">address</span>
-										<div className="flex min-w-0 items-center gap-1 text-foreground/50">
+										<span className="text-foreground/60">address</span>
+										<div className="flex min-w-0 items-center gap-1 text-foreground/60">
 											<span className="shrink-0">/writing/</span>
 											<Input
 												aria-label="Post address"

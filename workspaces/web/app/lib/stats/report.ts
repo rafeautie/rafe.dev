@@ -281,7 +281,7 @@ export const getStats = createServerFn({ method: 'GET' })
 					count(*) AS views, avg(nullif(engaged_ms, 0)) AS engaged,
 					avg(nullif(scroll, 0)) AS scroll
 				FROM views WHERE ${filter.sql}
-				GROUP BY path ORDER BY visitors DESC, views DESC LIMIT 25`
+				GROUP BY path ORDER BY visitors DESC, views DESC LIMIT 500`
 			),
 			// 5: links followed off the site, from the page views in view
 			run(

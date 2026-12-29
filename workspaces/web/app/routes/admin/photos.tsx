@@ -192,6 +192,17 @@ function PhotosEditor({ loaded }: { loaded: Loaded }) {
 	}
 
 	function remove(file: string) {
+		const at = photos.findIndex((photo) => photo.file === file);
+		const neighbour = photos[at + 1] ?? photos[at - 1];
+		// once the dialog has closed, or focus would be left on the page itself
+		if (neighbour)
+			setTimeout(
+				() =>
+					document
+						.querySelector<HTMLElement>(`[data-photo="${CSS.escape(neighbour.file)}"]`)
+						?.focus(),
+				200
+			);
 		const nextUploads = new Map(uploads);
 		nextUploads.delete(file);
 		setUploads(nextUploads);

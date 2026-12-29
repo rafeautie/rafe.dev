@@ -70,7 +70,7 @@ function VisitorPage() {
 									.filter(([, values]) => values.length)
 									.map(([label, values]) => (
 										<div key={label as string} className="flex flex-col gap-0.5">
-											<dt className="text-foreground/50">{label}</dt>
+											<dt className="text-foreground/60">{label}</dt>
 											<dd className="[overflow-wrap:anywhere]">
 												{(values as string[]).join('; ')}
 											</dd>
@@ -105,7 +105,7 @@ function VisitorPage() {
 					</div>
 				</div>
 			) : (
-				<p className="mt-10 text-foreground/50">
+				<p className="mt-10 text-foreground/60">
 					There are no visits for this visitor. <Link href="/admin/stats">Back to stats</Link>
 				</p>
 			)}

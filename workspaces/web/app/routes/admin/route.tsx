@@ -45,7 +45,7 @@ function AdminLayout() {
 	useWritingTheme();
 	const { admin, sidebarOpen } = Route.useRouteContext();
 	const page = (
-		<div className="@container min-w-0 flex-1">
+		<div id="admin-content" tabIndex={-1} className="@container min-w-0 flex-1 outline-none">
 			<div className="px-6 py-8 sm:px-8 lg:px-12 lg:has-[[data-subsections]]:p-0">
 				<Outlet />
 			</div>
@@ -61,6 +61,12 @@ function AdminLayout() {
 				style={{ '--sidebar-width': '14rem' } as CSSProperties}
 				className="text-base text-foreground"
 			>
+				<a
+					href="#admin-content"
+					className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+				>
+					Skip to content
+				</a>
 				<AdminSidebar />
 				{/* min-w-0: a wide table scrolls inside its card instead of pushing the page sideways */}
 				<SidebarInset className="min-w-0">{page}</SidebarInset>

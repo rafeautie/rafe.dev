@@ -128,8 +128,8 @@ export const PhotosCard = memo(function PhotosCard({
 							)}
 						</div>
 						<div>
-							<h3 className="text-xs text-foreground/50">latest added</h3>
-							<ul className="mt-2 grid grid-cols-4 gap-2 @4xl:grid-cols-8">
+							<h3 className="text-xs text-foreground/60">latest added</h3>
+							<ul className="mt-2 grid grid-cols-4 gap-2 @2xl:grid-cols-8 @4xl:grid-cols-4">
 								{photos.latest.map((photo) => (
 									<li key={photo.file}>
 										{/* the build's small sizes when the site has the photo, else the file on GitHub */}
@@ -177,13 +177,13 @@ export const ActivityCard = memo(function ActivityCard({
 							return (
 								<li key={change.sha} className="flex items-baseline gap-3 py-2.5">
 									<Icon
-										className="size-3.5 shrink-0 translate-y-0.5 text-foreground/40"
+										className="size-3.5 shrink-0 translate-y-0.5 text-foreground/60"
 										aria-hidden
 									/>
 									<span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
 										<ChangeLink link={change.link}>{what}</ChangeLink>
 									</span>
-									<TimeAgo at={change.date} className="shrink-0 text-foreground/50" />
+									<TimeAgo at={change.date} className="shrink-0 text-foreground/60" />
 								</li>
 							);
 						})}

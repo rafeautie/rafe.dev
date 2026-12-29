@@ -42,7 +42,7 @@ export function MetricCards({
 	onChange: (metric: Metric) => void;
 }) {
 	return (
-		<div role="tablist" aria-label="Chart" className="grid grid-cols-2 gap-3 @xl:grid-cols-3">
+		<div role="group" aria-label="Chart" className="grid grid-cols-2 gap-3 @xl:grid-cols-3">
 			{(Object.keys(METRICS) as Metric[]).map((key) => {
 				const moved = previous && change(key, totals[key], previous[key]);
 				const good = moved && (LOWER_IS_BETTER.includes(key) ? -1 : 1) * moved.direction;
@@ -59,14 +59,13 @@ export function MetricCards({
 						{/* the whole card is the button; its label is the card's text */}
 						<button
 							type="button"
-							role="tab"
-							aria-selected={selected}
+							aria-pressed={selected}
 							onClick={() => onChange(key)}
 							className="absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 						>
 							<span className="sr-only">Chart {METRICS[key].label}</span>
 						</button>
-						<span className="truncate px-3 text-sm text-foreground/50">{METRICS[key].label}</span>
+						<span className="truncate px-3 text-sm text-foreground/60">{METRICS[key].label}</span>
 						<span className="flex items-baseline justify-between gap-2 px-3">
 							<span className="text-2xl font-medium tracking-tight tabular-nums">
 								{formatMetric(key, totals[key])}
@@ -76,7 +75,7 @@ export function MetricCards({
 									title={`${formatMetric(key, previous[key])} in ${compared}`}
 									className={cn(
 										'shrink-0 text-xs tabular-nums',
-										good === 1 ? 'text-foreground/80' : 'text-foreground/45'
+										good === 1 ? 'text-foreground/80' : 'text-foreground/60'
 									)}
 								>
 									{moved.direction > 0 ? '↑' : moved.direction < 0 ? '↓' : '→'} {moved.text}
@@ -85,7 +84,7 @@ export function MetricCards({
 						</span>
 						<Sparkline
 							values={series.map((point) => point[key])}
-							className={cn('mt-1 h-7 px-3', selected ? 'text-foreground' : 'text-foreground/35')}
+							className={cn('mt-1 h-7 px-3', selected ? 'text-foreground' : 'text-foreground/50')}
 						/>
 					</Card>
 				);

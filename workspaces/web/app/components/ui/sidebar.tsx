@@ -531,7 +531,8 @@ function SidebarMenuButton({
 		}
 	});
 
-	if (!tooltip) {
+	// no tooltips in the phone's drawer: a hidden one takes the first Escape
+	if (!tooltip || isMobile) {
 		return comp;
 	}
 
