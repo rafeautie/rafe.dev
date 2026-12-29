@@ -129,7 +129,7 @@ export const PhotosCard = memo(function PhotosCard({
 						</div>
 						<div>
 							<h3 className="text-xs text-foreground/60">latest added</h3>
-							<ul className="mt-2 grid grid-cols-4 gap-2 @2xl:grid-cols-8 @4xl:grid-cols-4">
+							<ul className="mt-2 grid grid-cols-4 gap-2 @4xl:grid-cols-8">
 								{photos.latest.map((photo) => (
 									<li key={photo.file}>
 										{/* the build's small sizes when the site has the photo, else the file on GitHub */}

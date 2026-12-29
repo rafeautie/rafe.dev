@@ -416,7 +416,7 @@ function PostForm({
 								rows={1}
 								onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
 								onChange={(event) => setField('title', event.target.value.replace(/\n/g, ' '))}
-								className="h-auto min-h-0 resize-none rounded-none border-0 px-0 py-0 text-4xl font-semibold tracking-tight shadow-none focus-visible:shadow-[0_2px_0_0_color-mix(in_oklab,var(--foreground)_60%,transparent)] focus-visible:ring-0 sm:text-5xl md:text-4xl md:sm:text-5xl dark:bg-transparent"
+								className="h-auto min-h-0 resize-none overflow-hidden rounded-none border-0 px-0 py-0 text-4xl font-semibold tracking-tight shadow-none focus-visible:shadow-[0_2px_0_0_color-mix(in_oklab,var(--foreground)_60%,transparent)] focus-visible:ring-0 sm:text-5xl md:text-4xl md:sm:text-5xl dark:bg-transparent"
 							/>
 							<Textarea
 								aria-label="Description"
@@ -427,7 +427,7 @@ function PostForm({
 								onChange={(event) =>
 									setField('description', event.target.value.replace(/\n/g, ' '))
 								}
-								className="mt-3 h-auto min-h-0 resize-none rounded-none border-0 px-0 py-0 text-lg text-foreground/60 shadow-none focus-visible:shadow-[0_2px_0_0_color-mix(in_oklab,var(--foreground)_60%,transparent)] focus-visible:ring-0 md:text-lg dark:bg-transparent"
+								className="mt-3 h-auto min-h-0 resize-none overflow-hidden rounded-none border-0 px-0 py-0 text-lg text-foreground/60 shadow-none focus-visible:shadow-[0_2px_0_0_color-mix(in_oklab,var(--foreground)_60%,transparent)] focus-visible:ring-0 md:text-lg dark:bg-transparent"
 							/>
 						</div>
 						{/* the formatting bar rides along under the rail while the post scrolls */}
