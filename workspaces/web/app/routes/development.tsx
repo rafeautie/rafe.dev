@@ -1,11 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import {
-	ArrowRightIcon,
-	ArrowUpRightIcon,
-	CarIcon,
-	ChessKnightIcon,
-	type LucideIcon
-} from 'lucide-react';
+import { ArrowRightIcon, ArrowUpRightIcon, ChessKnightIcon, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { GitHubIcon } from '~/components/GitHubIcon';
 import { Link } from '~/components/Link';
@@ -15,8 +9,6 @@ import { Logo } from '~/components/shmoney/Logo';
 import { Screenshot, type ScreenName } from '~/components/shmoney/Screenshot';
 import chessPreviewSet from '~/assets/chess/preview.png?w=640;960;1280;1920&format=webp&as=srcset';
 import chessPreview from '~/assets/chess/preview.png?w=1280&format=webp';
-import racePreviewSet from '~/assets/race/preview.png?w=640;960;1280;1920&format=webp&as=srcset';
-import racePreview from '~/assets/race/preview.png?w=1280&format=webp';
 
 const GITHUB_PROFILE_URL = 'https://github.com/rafeautie';
 
@@ -75,20 +67,6 @@ const projects: Project[] = [
 			src: chessPreview,
 			srcSet: chessPreviewSet,
 			alt: 'A game of chess in progress against Gemma 4 E2B, with its thinking beside the board and the move list on the right'
-		}
-	},
-	{
-		name: 'race',
-		description:
-			'a pixel-art car race everyone watches together - bet play-money chips on how it ends',
-		url: '/race',
-		language: 'TypeScript',
-		topics: ['multiplayer', 'durable-objects', 'physics', 'pixel-art'],
-		icon: <IconTile icon={CarIcon} />,
-		preview: {
-			src: racePreview,
-			srcSet: racePreviewSet,
-			alt: 'Six pixel-art cars mid-race on a top-down track, with the lap count and running order in the corner'
 		}
 	}
 ];

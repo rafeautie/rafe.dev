@@ -123,7 +123,7 @@ export function Figure({
 	);
 }
 
-// A short list under a small heading: the drafts, the latest races.
+// A short list under a small heading: for example, the drafts.
 export function Shortlist({ title, children }: { title: ReactNode; children: ReactNode }) {
 	return (
 		<div>
