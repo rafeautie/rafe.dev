@@ -10,9 +10,8 @@ export default defineConfig({
 				plugins: [
 					cloudflareTest({
 						// The Worker's real entry is the whole site, which only
-						// builds through Vite. The tests need just the Durable
-						// Object it exports.
-						main: './app/lib/race/room.server.ts',
+						// builds through Vite, and the tests need none of it.
+						main: './test-worker.ts',
 						wrangler: { configPath: './wrangler.jsonc' }
 					})
 				],

@@ -4,20 +4,12 @@ import { Link } from '~/components/Link';
 import { SlashNav } from '~/components/SlashNav';
 import { AdminHeader, ControlsRail } from '~/components/admin/AdminHeader';
 import { BuildBadge, useBuildWatch } from '~/components/admin/BuildStatus';
-import { type Loaded, PageLink } from '~/components/admin/overview/Area';
+import { type Loaded } from '~/components/admin/overview/Area';
 import { ActivityCard, PhotosCard, WritingCard } from '~/components/admin/overview/Cards';
-import { LoopCard, ResultsCard } from '~/components/admin/overview/Race';
-import { useLiveRace } from '~/components/admin/overview/useLiveRace';
 import { ReadersCard, TrafficCard } from '~/components/admin/overview/Stats';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { getOverview } from '~/lib/admin/api';
-import {
-	getPhotosSummary,
-	getRaceSummary,
-	getVisitsSummary,
-	getWritingSummary
-} from '~/lib/admin/overview';
+import { getPhotosSummary, getVisitsSummary, getWritingSummary } from '~/lib/admin/overview';
 import { errorMessage } from '~/lib/admin/format';
 import { TimeAgo } from '~/components/admin/TimeAgo';
 
@@ -42,18 +34,17 @@ type OverviewData = Awaited<ReturnType<typeof loadOverview>>;
 // card and leaves the rest. A lapsed sign-in fails them all, so that goes to
 // the admin's own error page, which offers to sign in again.
 async function loadOverview() {
-	const [changes, writing, photos, visits, race] = await Promise.all([
+	const [changes, writing, photos, visits] = await Promise.all([
 		settle(getOverview()),
 		settle(getWritingSummary()),
 		settle(getPhotosSummary()),
-		settle(getVisitsSummary()),
-		settle(getRaceSummary())
+		settle(getVisitsSummary())
 	]);
-	const areas = [changes, writing, photos, visits, race];
+	const areas = [changes, writing, photos, visits];
 	if (areas.some((area) => !area.ok && area.error === 'Not signed in')) {
 		throw new Error('Not signed in');
 	}
-	return { changes, writing, photos, visits, race };
+	return { changes, writing, photos, visits };
 }
 
 function settle<T>(promise: Promise<T>): Promise<Loaded<T>> {
@@ -100,11 +91,8 @@ function SignIn() {
 }
 
 function Overview({ overview }: { overview: OverviewData }) {
-	const { changes, writing, photos, visits, race } = overview;
+	const { changes, writing, photos, visits } = overview;
 	const latest = changes.ok ? changes.value.changes[0] : undefined;
-	// the race widgets and the rail's paused badge follow the room as it runs;
-	// the other cards are memoed, so a poll redraws only these
-	const live = useLiveRace(race);
 	// keeps checking while the latest commit is still building
 	const watch = useBuildWatch(
 		changes.ok
@@ -125,16 +113,6 @@ function Overview({ overview }: { overview: OverviewData }) {
 					<>
 						<BuildBadge build={watch.build} />
 						{latest && <TimeAgo at={latest.date} prefix="updated " />}
-						{live.ok && live.value.paused && (
-							<Badge
-								variant="outline"
-								className="text-foreground/70"
-								render={<PageLink to="/admin/race" />}
-							>
-								<span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
-								race paused
-							</Badge>
-						)}
 					</>
 				}
 			/>
@@ -146,11 +124,9 @@ function Overview({ overview }: { overview: OverviewData }) {
 				<div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-6">
 					{/* what is happening now, then how the week went, then the content */}
 					<TrafficCard loaded={visits} className="@2xl:col-span-2 @4xl:col-span-4" />
-					<LoopCard loaded={live} className="@4xl:col-span-2" />
 					<ReadersCard loaded={visits} className="@4xl:col-span-2" />
-					<ResultsCard loaded={live} className="@2xl:col-span-2 @4xl:col-span-4" />
 					<WritingCard loaded={writing} className="@4xl:col-span-2" />
-					<ActivityCard loaded={changes} className="@4xl:col-span-4" />
+					<ActivityCard loaded={changes} className="@2xl:col-span-2 @4xl:col-span-4" />
 					<PhotosCard loaded={photos} className="@2xl:col-span-2 @4xl:col-span-6" />
 				</div>
 			</div>

@@ -1,12 +1,5 @@
 import { Link as RouterLink, useLocation } from '@tanstack/react-router';
-import {
-	ChartLineIcon,
-	FlagIcon,
-	HouseIcon,
-	ImageIcon,
-	LogOutIcon,
-	PenLineIcon
-} from 'lucide-react';
+import { ChartLineIcon, HouseIcon, ImageIcon, LogOutIcon, PenLineIcon } from 'lucide-react';
 import { Link } from '~/components/Link';
 import { SlashNav } from '~/components/SlashNav';
 import { ThemeIcon } from '~/components/ThemeToggle';
@@ -38,8 +31,7 @@ const ADMIN_PAGES = [
 	{ href: '/admin', label: 'overview', icon: HouseIcon },
 	{ href: '/admin/writing', label: 'writing', icon: PenLineIcon },
 	{ href: '/admin/photos', label: 'photos', icon: ImageIcon },
-	{ href: '/admin/stats', label: 'stats', icon: ChartLineIcon },
-	{ href: '/admin/race', label: 'race', icon: FlagIcon }
+	{ href: '/admin/stats', label: 'stats', icon: ChartLineIcon }
 ] as const;
 
 // The admin's navigation: every page down the left, held in place while the
