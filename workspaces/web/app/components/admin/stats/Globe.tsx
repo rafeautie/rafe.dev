@@ -116,6 +116,7 @@ export function Globe({
 	// whether the pointer is over the globe: globe.gl can report a hover
 	// from where it last saw the pointer, after it has left
 	const insideRef = useRef(false);
+	const pausedRef = useRef(false);
 
 	useEffect(() => {
 		onPickRef.current = onPick;
@@ -148,10 +149,12 @@ export function Globe({
 		// checking each new shader for errors stalls the page while it compiles
 		globe.renderer().debug.checkShaderErrors = import.meta.env.DEV;
 		const radius = globe.getGlobeRadius();
+		// a swipe up or down on a phone still scrolls the page
+		globe.renderer().domElement.style.touchAction = 'pan-y';
 		const controls = globe.controls();
 		controls.minDistance = radius * (1 + NEAREST);
 		controls.maxDistance = radius * (1 + FARTHEST);
-		controls.autoRotate = !still.matches;
+		controls.autoRotate = !still.matches && !pausedRef.current;
 		controls.autoRotateSpeed = 0.5;
 		// turning is slower near the ground, and stops once zoomed in
 		globe.onZoom(({ altitude }) => {
@@ -180,7 +183,8 @@ export function Globe({
 		};
 		const onLeave = () => {
 			insideRef.current = false;
-			controls.autoRotate = globe.pointOfView().altitude >= 1 && !still.matches;
+			controls.autoRotate =
+				globe.pointOfView().altitude >= 1 && !still.matches && !pausedRef.current;
 			setTip(null);
 		};
 		box.addEventListener('pointermove', onMove);
@@ -213,6 +217,14 @@ export function Globe({
 			globeRef.current = null;
 		};
 	}, []);
+
+	const [paused, setPaused] = useState(false);
+	function togglePaused() {
+		pausedRef.current = !paused;
+		setPaused(!paused);
+		const controls = globeRef.current?.controls();
+		if (controls) controls.autoRotate = paused;
+	}
 
 	// draw the land and the visitors, in the theme's colours
 	useEffect(() => {
@@ -302,8 +314,16 @@ export function Globe({
 					ref={boxRef}
 					role="img"
 					aria-label="Globe of where visitors are. The lists beside it have the same numbers."
-					className="aspect-square w-full cursor-grab touch-none active:cursor-grabbing"
+					className="aspect-square w-full cursor-grab touch-pan-y active:cursor-grabbing"
 				/>
+				<button
+					type="button"
+					aria-pressed={paused}
+					onClick={togglePaused}
+					className="absolute right-0 bottom-0 cursor-pointer rounded-md px-2 py-1 text-xs text-foreground/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+				>
+					{paused ? 'Spin' : 'Pause'}
+				</button>
 				<div
 					ref={tipRef}
 					role="tooltip"

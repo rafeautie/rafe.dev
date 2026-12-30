@@ -89,14 +89,14 @@ export function FilterMenu({
 											)}
 										>
 											<span className="truncate">{label(key, row)}</span>
-											<span className="shrink-0 text-foreground/50 tabular-nums">
+											<span className="shrink-0 text-foreground/60 tabular-nums">
 												{NUMBER.format(row.visitors)}
 											</span>
 										</button>
 									</li>
 								))}
 								{!rows.length && (
-									<li className="px-2 py-1.5 text-foreground/50">Nothing matches.</li>
+									<li className="px-2 py-1.5 text-foreground/60">Nothing matches.</li>
 								)}
 							</ul>
 						</ScrollArea>
@@ -111,8 +111,12 @@ export function FilterMenu({
 									className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-md px-2 py-1.5 text-left hover:bg-foreground/5"
 								>
 									{DIMENSIONS[k].title}
-									<span className="flex items-center gap-1 text-foreground/50">
-										{filters[k] && <span className="max-w-32 truncate">{filters[k]}</span>}
+									<span className="flex items-center gap-1 text-foreground/60">
+										{filters[k] && (
+											<span className="max-w-32 truncate">
+												{k === 'country' ? country(filters[k]!) : filters[k]}
+											</span>
+										)}
 										<ChevronRightIcon className="size-3.5" />
 									</span>
 								</button>

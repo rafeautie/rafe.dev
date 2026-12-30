@@ -1,5 +1,5 @@
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { ConfirmDialog } from '~/components/admin/ConfirmDialog';
 import { DatePicker } from '~/components/admin/DatePicker';
 import { Button } from '~/components/ui/button';
@@ -96,9 +96,15 @@ export function EmptyInspector({ missing, onStart }: { missing: number; onStart:
 }
 
 export function PhotoDialog({ editing }: { editing: Editing | null }) {
+	const popup = useRef<HTMLDivElement>(null);
 	return (
 		<Dialog open={!!editing} onOpenChange={(open) => !open && editing?.onClose()}>
-			<DialogContent className="sm:max-w-md">
+			<DialogContent
+				ref={popup}
+				// on touch screens, focusing a field would put the keyboard over the photo
+				initialFocus={() => (matchMedia('(pointer: coarse)').matches ? popup.current : true)}
+				className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-md"
+			>
 				{editing && (
 					<>
 						<DialogHeader>
@@ -197,7 +203,7 @@ function PhotoFields({
 						onChange={(event) => onChange({ location: event.target.value })}
 					/>
 				</div>
-				<div className="grid min-w-0 gap-2">
+				<div role="group" aria-label="Date" className="grid min-w-0 gap-2">
 					<Label>Date</Label>
 					<DatePicker
 						value={photo.date}

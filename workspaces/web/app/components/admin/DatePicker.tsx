@@ -33,7 +33,7 @@ export function DatePicker({
 					<Button
 						variant="ghost"
 						size="sm"
-						className={cn('-mx-2.5 font-normal text-foreground/50', className)}
+						className={cn('-mx-2.5 font-normal text-foreground/60', className)}
 					/>
 				}
 			>

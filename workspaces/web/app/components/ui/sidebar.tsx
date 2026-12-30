@@ -522,7 +522,7 @@ function SidebarMenuButton({
 			},
 			props
 		),
-		render: !tooltip ? render : <TooltipTrigger render={render} />,
+		render: !tooltip || isMobile ? render : <TooltipTrigger render={render} />,
 		state: {
 			slot: 'sidebar-menu-button',
 			sidebar: 'menu-button',
@@ -531,7 +531,8 @@ function SidebarMenuButton({
 		}
 	});
 
-	if (!tooltip) {
+	// no tooltips in the phone's drawer: a hidden one takes the first Escape
+	if (!tooltip || isMobile) {
 		return comp;
 	}
 

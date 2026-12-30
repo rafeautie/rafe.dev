@@ -195,7 +195,7 @@ function StatsPage() {
 	) : (
 		<div className="mx-auto max-w-4xl">
 			{header}
-			<p className="mt-10 text-foreground/50">
+			<p className="mt-10 text-foreground/60">
 				{filters.length
 					? 'No visits match these filters in this range.'
 					: 'Nobody has visited in this range. Visits count from when this page went live, and yours are left out while you are signed in.'}
@@ -557,13 +557,13 @@ function PageTable({
 	active?: string;
 	onPick: (row: PageRow) => void;
 }) {
-	if (!rows.length) return <p className="py-2 text-foreground/50">Nothing yet.</p>;
+	if (!rows.length) return <p className="py-2 text-foreground/60">Nothing yet.</p>;
 	const max = Math.max(1, ...rows.map((row) => row.visitors));
 	const columns =
 		'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 @lg:grid-cols-[minmax(0,1fr)_4rem_4.5rem_4rem]';
 	return (
 		<div>
-			<div className={cn(columns, 'pb-2 text-xs text-foreground/50')} aria-hidden>
+			<div className={cn(columns, 'pb-2 text-xs text-foreground/60')} aria-hidden>
 				<span className="pl-2">page</span>
 				<span className="text-right @max-lg:pr-2">visitors</span>
 				<span className="hidden text-right @lg:block">read for</span>
@@ -588,14 +588,24 @@ function PageTable({
 									className="absolute inset-y-1 left-0 rounded-[4px] bg-foreground/[0.05] transition-colors group-hover/row:bg-foreground/[0.09]"
 									style={{ width: `${Math.max((row.visitors / max) * 100, 0.5)}%` }}
 								/>
-								<span className="relative truncate pl-2">{row.label}</span>
+								<span className="relative min-w-0 pl-2">
+									<span className="block truncate">{row.label}</span>
+									{/* the two columns a narrow table has no room for */}
+									<span className="block text-xs text-foreground/60 @lg:hidden">
+										read for {duration(row.engaged)} · scrolled{' '}
+										{row.scroll === null ? '–' : `${Math.round(row.scroll)}%`}
+									</span>
+								</span>
 								<span className="relative text-right @max-lg:pr-2">
 									{NUMBER.format(row.visitors)}
+									<span className="sr-only"> visitors</span>
 								</span>
 								<span className="relative hidden text-right text-foreground/60 @lg:block">
+									<span className="sr-only">read for </span>
 									{duration(row.engaged)}
 								</span>
 								<span className="relative hidden pr-2 text-right text-foreground/60 @lg:block">
+									<span className="sr-only">scrolled </span>
 									{row.scroll === null ? '–' : `${Math.round(row.scroll)}%`}
 								</span>
 							</button>
@@ -609,7 +619,7 @@ function PageTable({
 
 // The people who come most often, each opening their own page.
 function VisitorList({ visitors }: { visitors: Stats['visitors'] }) {
-	if (!visitors.length) return <p className="px-2 py-3 text-foreground/50">No visitors yet.</p>;
+	if (!visitors.length) return <p className="px-2 py-3 text-foreground/60">No visitors yet.</p>;
 	return (
 		<ol className="divide-y divide-foreground/5">
 			{visitors.map((visitor) => (
@@ -621,12 +631,12 @@ function VisitorList({ visitors }: { visitors: Stats['visitors'] }) {
 						<span className="flex min-w-0 flex-col gap-1">
 							<span className="truncate">
 								{place(visitor) || 'Somewhere'}
-								<span className="text-foreground/50">
+								<span className="text-foreground/60">
 									{' '}
 									· {visitor.browser} on {visitor.os}
 								</span>
 							</span>
-							<span suppressHydrationWarning className="text-sm text-foreground/50">
+							<span suppressHydrationWarning className="text-sm text-foreground/60">
 								{[
 									`${NUMBER.format(visitor.views)} ${visitor.views === 1 ? 'page' : 'pages'}`,
 									duration(visitor.engaged),

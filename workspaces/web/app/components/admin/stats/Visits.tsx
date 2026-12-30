@@ -11,7 +11,7 @@ export function VisitList({
 	visits: Visit[];
 	linkVisitor?: boolean;
 }) {
-	if (!visits.length) return <p className="py-3 text-foreground/50">No visits yet.</p>;
+	if (!visits.length) return <p className="py-3 text-foreground/60">No visits yet.</p>;
 	return (
 		<ol className="divide-y divide-foreground/5">
 			{visits.map((visit) => (
@@ -55,7 +55,7 @@ function VisitRow({ visit }: { visit: Visit }) {
 			<div className="flex items-baseline justify-between gap-4">
 				<span className="min-w-0">
 					{place(visit) || 'Somewhere'}
-					<span className="text-foreground/50">
+					<span className="text-foreground/60">
 						{' '}
 						· {visit.browser} on {visit.os}
 					</span>
@@ -64,22 +64,22 @@ function VisitRow({ visit }: { visit: Visit }) {
 				<time
 					suppressHydrationWarning
 					dateTime={new Date(visit.start).toISOString()}
-					className="shrink-0 text-sm text-foreground/50"
+					className="shrink-0 text-sm text-foreground/60"
 				>
 					{timeAgo(visit.start)}
 				</time>
 			</div>
-			<p className="text-sm text-foreground/50">{details.join(' · ')}</p>
+			<p className="text-sm text-foreground/60">{details.join(' · ')}</p>
 			<p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
 				{visit.views.map((view, index) => (
 					<span key={index} className="flex items-baseline gap-2">
-						{index > 0 && <span className="text-foreground/30">→</span>}
+						{index > 0 && <span className="text-foreground/60">→</span>}
 						<span title={`${duration(view.engaged)} · scrolled ${view.scroll}%`}>{view.path}</span>
 					</span>
 				))}
 				{visit.clicks.map((href, index) => (
-					<span key={`click-${index}`} className="flex items-baseline gap-2 text-foreground/50">
-						<span className="text-foreground/30">↗</span>
+					<span key={`click-${index}`} className="flex items-baseline gap-2 text-foreground/60">
+						<span className="text-foreground/60">↗</span>
 						{href.replace(/^https?:\/\//, '').replace(/\/$/, '')}
 					</span>
 				))}

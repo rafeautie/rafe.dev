@@ -40,7 +40,7 @@ export function GalleryCard({ photos }: { photos: PhotoEntry[] }) {
 			</CardHeader>
 			<CardContent className="grid gap-1">
 				<p className="text-3xl font-medium tabular-nums">{photos.length}</p>
-				<p className="text-foreground/50">
+				<p className="text-foreground/60">
 					{[taken, `${places} ${places === 1 ? 'place' : 'places'}`, `${captioned} captioned`]
 						.filter(Boolean)
 						.join(' · ')}
@@ -71,7 +71,7 @@ export function AltTextCard({ photos, onNext }: { photos: PhotoEntry[]; onNext: 
 			<CardContent className="grid gap-1">
 				<p className="text-3xl font-medium tabular-nums">
 					{done}
-					<span className="text-xl text-foreground/50"> / {photos.length}</span>
+					<span className="text-xl text-foreground/60"> / {photos.length}</span>
 				</p>
 				<div
 					className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"
@@ -86,7 +86,7 @@ export function AltTextCard({ photos, onNext }: { photos: PhotoEntry[]; onNext: 
 						style={{ width: `${photos.length ? (done / photos.length) * 100 : 0}%` }}
 					/>
 				</div>
-				<p className="mt-1 text-foreground/50">
+				<p className="mt-1 text-foreground/60">
 					{missing > 0 ? (
 						<span className="text-destructive">{missing} missing</span>
 					) : (
@@ -154,7 +154,7 @@ export function AddPhotosCard({
 							</>
 						)}
 					</span>
-					<span className="text-xs text-foreground/50">
+					<span className="text-xs text-foreground/60">
 						They go to the end, at most 2560px, metadata stripped.
 					</span>
 				</button>

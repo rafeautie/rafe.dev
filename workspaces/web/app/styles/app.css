@@ -471,3 +471,17 @@
 		--chess-ink: oklch(0.9 0 0);
 	}
 }
+
+/* The admin's controls rail is stuck to the top: keep what takes focus below it */
+html:has([data-slot='sidebar-wrapper']) {
+	scroll-padding-top: 5rem;
+}
+
+/* The post editor's placeholder, on an empty body */
+.ProseMirror p.is-editor-empty:first-child::before {
+	content: attr(data-placeholder);
+	float: left;
+	height: 0;
+	pointer-events: none;
+	color: var(--muted-foreground);
+}

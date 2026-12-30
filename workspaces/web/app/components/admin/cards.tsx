@@ -66,7 +66,7 @@ export function StatCard({
 	return (
 		<Card size="sm">
 			<CardContent className="flex flex-col gap-1">
-				<span className="truncate text-foreground/50">{label}</span>
+				<span className="truncate text-foreground/60">{label}</span>
 				<span
 					className={cn(
 						'text-2xl font-medium tracking-tight tabular-nums',
@@ -75,12 +75,12 @@ export function StatCard({
 				>
 					{value}
 				</span>
-				{hint && <span className="text-foreground/50">{hint}</span>}
+				{hint && <span className="text-foreground/60">{hint}</span>}
 			</CardContent>
 		</Card>
 	);
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-	return <p className="text-foreground/50">{children}</p>;
+	return <p className="text-foreground/60">{children}</p>;
 }

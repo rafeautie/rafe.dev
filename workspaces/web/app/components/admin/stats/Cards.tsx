@@ -30,7 +30,7 @@ export function StatsCard({
 		<Panel
 			title={title}
 			description={description}
-			action={unit && <span className="text-sm text-foreground/50">{unit}</span>}
+			action={unit && <span className="text-sm text-foreground/60">{unit}</span>}
 			className={className}
 			contentClassName="flex-1"
 			footer={more && <More {...more} />}
@@ -77,7 +77,7 @@ export function Ranking({
 	limit?: number;
 	height?: string;
 }) {
-	if (!rows.length) return <p className="py-2 text-foreground/50">{empty}</p>;
+	if (!rows.length) return <p className="py-2 text-foreground/60">{empty}</p>;
 	const shown = limit ? rows.slice(0, limit) : rows;
 	const max = Math.max(1, ...shown.map((row) => row[by]));
 	const list = (
@@ -144,7 +144,7 @@ export function Shares({
 	onPick?: (row: Row) => void;
 	empty?: string;
 }) {
-	if (!rows.length) return <p className="py-2 text-foreground/50">{empty}</p>;
+	if (!rows.length) return <p className="py-2 text-foreground/60">{empty}</p>;
 	const total = rows.reduce((sum, row) => sum + row.visitors, 0) || 1;
 	// darkest first, each next share lighter, so the bar reads in order
 	const shade = (index: number) =>
@@ -174,7 +174,7 @@ export function Shares({
 								<span className="truncate">{row.label}</span>
 							</span>
 							<span className="flex shrink-0 items-baseline gap-3 tabular-nums">
-								<span className="text-foreground/50">{NUMBER.format(row.visitors)}</span>
+								<span className="text-foreground/60">{NUMBER.format(row.visitors)}</span>
 								<span className="w-9 text-right">{percent(row)}</span>
 							</span>
 						</>

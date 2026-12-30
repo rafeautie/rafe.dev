@@ -84,7 +84,7 @@ function SignIn() {
 				Sign in with GitHub
 			</Button>
 			{signin && Object.hasOwn(SIGN_IN_ERRORS, signin) && (
-				<p className="text-sm text-foreground/50">{SIGN_IN_ERRORS[signin]}</p>
+				<p className="text-sm text-foreground/60">{SIGN_IN_ERRORS[signin]}</p>
 			)}
 		</div>
 	);
@@ -126,8 +126,8 @@ function Overview({ overview }: { overview: OverviewData }) {
 					<TrafficCard loaded={visits} className="@2xl:col-span-2 @4xl:col-span-4" />
 					<ReadersCard loaded={visits} className="@4xl:col-span-2" />
 					<WritingCard loaded={writing} className="@4xl:col-span-2" />
-					<ActivityCard loaded={changes} className="@2xl:col-span-2 @4xl:col-span-4" />
-					<PhotosCard loaded={photos} className="@2xl:col-span-2 @4xl:col-span-6" />
+					<PhotosCard loaded={photos} className="@4xl:col-span-4" />
+					<ActivityCard loaded={changes} className="@2xl:col-span-2 @4xl:col-span-6" />
 				</div>
 			</div>
 		</div>

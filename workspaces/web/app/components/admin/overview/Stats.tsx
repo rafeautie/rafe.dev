@@ -55,7 +55,7 @@ export const TrafficCard = memo(function TrafficCard({
 								className="aspect-auto min-h-0 w-full flex-1"
 							/>
 						</Suspense>
-						<p className="mt-1 text-xs text-foreground/40">visitors a day, last 30 days</p>
+						<p className="mt-1 text-xs text-foreground/60">visitors a day, last 30 days</p>
 					</div>
 				</>
 			)}
@@ -78,7 +78,7 @@ function Trend({ now, before }: { now: number; before: number }) {
 	const change = (now - before) / before;
 	const Icon = change > 0 ? TrendingUpIcon : change < 0 ? TrendingDownIcon : null;
 	return (
-		<p className="flex items-center gap-1.5 pb-5 text-sm text-foreground/50">
+		<p className="flex items-center gap-1.5 pb-5 text-sm text-foreground/60">
 			{Icon && (
 				<Icon
 					className={cn('size-4', change > 0 && 'text-emerald-600 dark:text-emerald-500')}
@@ -120,7 +120,7 @@ export const ReadersCard = memo(function ReadersCard({
 
 function RankingHeading({ section, children }: { section: string; children: string }) {
 	return (
-		<h3 className="flex justify-between border-b border-foreground/10 pb-1.5 text-xs text-foreground/50">
+		<h3 className="flex justify-between border-b border-foreground/10 pb-1.5 text-xs text-foreground/60">
 			<SubLead to="/admin/stats" section={section}>
 				{children}
 			</SubLead>

@@ -32,6 +32,7 @@ export function AdminHeader({ path, children }: { path: ReactNode[]; children?: 
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
 			<div className="flex min-w-0 items-center gap-2">
+				<h1 className="sr-only">{path.length ? path[path.length - 1] : 'overview'}</h1>
 				{/* -ml-1.5 sets its icon on the content's edge */}
 				<SidebarTrigger aria-label="Admin pages" className="-ml-1.5 md:hidden" />
 				<SlashNav className="min-w-0 text-xl font-medium [overflow-wrap:anywhere] md:hidden">
@@ -68,7 +69,7 @@ export function ControlsRail({ status, children }: { status?: ReactNode; childre
 		// brings its contents back in line with the column's.
 		<div className="sticky top-0 z-20 mx-[calc((100%_-_100cqw)/2)] mt-6 border-b border-foreground/10 bg-background px-[calc((100cqw_-_100%)/2)]">
 			<div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
-				<div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-foreground/50">
+				<div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-foreground/60">
 					{status}
 				</div>
 				{children && <div className="flex flex-wrap items-center gap-2">{children}</div>}

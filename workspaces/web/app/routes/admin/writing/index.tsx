@@ -165,23 +165,23 @@ function useUnsavedEdits(posts: PostOverview[]) {
 function Stat({ label, value, note }: { label: string; value: ReactNode; note: string }) {
 	return (
 		<div className="min-w-0">
-			<p className="text-foreground/50">{label}</p>
+			<p className="text-foreground/60">{label}</p>
 			<p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-			<p className="mt-0.5 truncate text-xs text-foreground/50">{note}</p>
+			<p className="mt-0.5 truncate text-xs text-foreground/60">{note}</p>
 		</div>
 	);
 }
 
 function Count({ n }: { n: number }) {
-	return <span className="text-sm text-foreground/50 tabular-nums">{n}</span>;
+	return <span className="text-sm text-foreground/60 tabular-nums">{n}</span>;
 }
 
 function Empty({ children }: { children: ReactNode }) {
-	return <p className="border-t border-foreground/10 px-4 py-4 text-foreground/50">{children}</p>;
+	return <p className="border-t border-foreground/10 px-4 py-4 text-foreground/60">{children}</p>;
 }
 
 const rowClass =
-	'grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-4 px-4 py-3 transition-colors hover:bg-muted/50 @lg:grid-cols-[6.5rem_minmax(0,1fr)_auto]';
+	'grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-4 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @lg:grid-cols-[6.5rem_minmax(0,1fr)_auto]';
 
 // One post: its link preview image, title, description, dates and length,
 // then what it lacks. When it last changed sits at the right when there is
@@ -201,11 +201,11 @@ function PostRow({ post, unsaved }: { post: PostOverview; unsaved: boolean }) {
 			<div className="min-w-0">
 				<p className="truncate font-medium">{post.title || post.slug}</p>
 				<p
-					className={cn('truncate', post.description ? 'text-foreground/60' : 'text-foreground/40')}
+					className={cn('truncate', post.description ? 'text-foreground/60' : 'text-foreground/60')}
 				>
 					{post.description || 'No description'}
 				</p>
-				<p className="mt-1 flex flex-wrap gap-x-2 text-xs text-foreground/50">
+				<p className="mt-1 flex flex-wrap gap-x-2 text-xs text-foreground/60">
 					{facts.map((fact, index) => (
 						<span key={index}>
 							{index > 0 && <span className="mr-2">·</span>}
@@ -213,7 +213,7 @@ function PostRow({ post, unsaved }: { post: PostOverview; unsaved: boolean }) {
 						</span>
 					))}
 				</p>
-				{changed && <p className="text-xs text-foreground/50 @lg:hidden">{changed}</p>}
+				{changed && <p className="text-xs text-foreground/60 @lg:hidden">{changed}</p>}
 				{(gaps.length > 0 || unsaved) && (
 					<div className="mt-2 flex flex-wrap gap-1.5">
 						{unsaved && <Badge variant="secondary">unsaved edits here</Badge>}
@@ -227,7 +227,7 @@ function PostRow({ post, unsaved }: { post: PostOverview; unsaved: boolean }) {
 				)}
 			</div>
 			<p
-				className="hidden text-xs whitespace-nowrap text-foreground/50 @lg:block"
+				className="hidden text-xs whitespace-nowrap text-foreground/60 @lg:block"
 				title={post.changed?.message}
 			>
 				{changed}
@@ -244,7 +244,7 @@ function NewPostRow({ title }: { title: string }) {
 			<Cover />
 			<div className="min-w-0">
 				<p className="truncate font-medium">{title}</p>
-				<p className="text-foreground/50">Begun in this browser, not yet saved.</p>
+				<p className="text-foreground/60">Begun in this browser, not yet saved.</p>
 				<div className="mt-2">
 					<Badge variant="secondary">unsaved edits here</Badge>
 				</div>
@@ -266,7 +266,7 @@ function Cover({ slug, image, alt }: { slug?: string; image?: string; alt?: stri
 					className="size-full object-cover"
 				/>
 			) : (
-				<ImageIcon aria-hidden className="size-4 text-foreground/30" />
+				<ImageIcon aria-hidden className="size-4 text-foreground/60" />
 			)}
 		</div>
 	);

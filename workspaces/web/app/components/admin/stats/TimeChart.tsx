@@ -5,6 +5,7 @@ import {
 	ChartTooltip,
 	ChartTooltipContent
 } from '~/components/ui/chart';
+import { cn } from '~/lib/utils';
 import { DAY, HOUR } from './format';
 
 // One number over time, as an area. Hover for the value at each hour or day.
@@ -26,8 +27,18 @@ export function TimeChart<T extends { at: number }>({
 	const config = { [dataKey]: { label, color: 'var(--foreground)' } } satisfies ChartConfig;
 	const when = (at: number) => (hourly ? HOUR.format(at) : DAY.format(at));
 	return (
-		<ChartContainer config={config} className={className ?? 'aspect-auto h-52 w-full'}>
-			<AreaChart data={data} margin={{ top: 8, left: 0, right: 0, bottom: 0 }}>
+		<ChartContainer
+			config={config}
+			className={cn(
+				'[&_.recharts-surface:focus-visible]:outline-2! [&_.recharts-surface:focus-visible]:outline-ring!',
+				className ?? 'aspect-auto h-52 w-full'
+			)}
+		>
+			<AreaChart
+				aria-label={`${label} over time. Arrow keys step through the values.`}
+				data={data}
+				margin={{ top: 8, left: 0, right: 0, bottom: 0 }}
+			>
 				<defs>
 					<linearGradient id={`fill-${dataKey}`} x1="0" y1="0" x2="0" y2="1">
 						<stop offset="0%" stopColor={`var(--color-${dataKey})`} stopOpacity={0.14} />

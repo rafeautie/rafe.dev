@@ -1,7 +1,9 @@
 import {
+	type Announcements,
 	closestCenter,
 	DndContext,
 	type DragEndEvent,
+	type UniqueIdentifier,
 	KeyboardSensor,
 	MouseSensor,
 	TouchSensor,
@@ -50,15 +52,35 @@ export function SortableGrid({
 		useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
 		// press and hold, so a swipe still scrolls the page
 		useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-		useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+		// Space picks a tile up, so Enter is left to open it
+		useSensor(KeyboardSensor, {
+			coordinateGetter: sortableKeyboardCoordinates,
+			keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] }
+		})
 	);
 
 	function onDragEnd({ active, over }: DragEndEvent) {
 		if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
 	}
 
+	// read out by position and alt text rather than file name
+	const spoken = (id: UniqueIdentifier) => {
+		const index = photos.findIndex((photo) => photo.file === id);
+		return `photo ${index + 1}${photos[index]?.alt ? `, ${photos[index].alt}` : ''}`;
+	};
+	const place = (id: UniqueIdentifier) => photos.findIndex((photo) => photo.file === id) + 1;
+	const announcements: Announcements = {
+		onDragStart: ({ active }) => `Picked up ${spoken(active.id)}.`,
+		onDragOver: ({ active, over }) =>
+			over ? `${spoken(active.id)} is at position ${place(over.id)}.` : undefined,
+		onDragEnd: ({ active, over }) =>
+			`Dropped ${spoken(active.id)}${over ? ` at position ${place(over.id)}` : ''}.`,
+		onDragCancel: ({ active }) => `Put ${spoken(active.id)} back.`
+	};
+
 	return (
 		<DndContext
+			accessibility={{ announcements }}
 			id={dndId}
 			sensors={sensors}
 			collisionDetection={closestCenter}
@@ -126,15 +148,16 @@ function Tile({
 			<button
 				type="button"
 				onClick={onSelect}
-				aria-label={`${position}. ${photo.alt || photo.file}. Drag to move, or open to edit.`}
+				data-photo={photo.file}
+				aria-label={`${position}. ${photo.alt || `${photo.file}, no alt text`}${state ? `, ${state}` : ''}. Enter to edit, Space to move.`}
 				aria-current={selected || undefined}
-				className="group/tile block w-full cursor-grab rounded-md text-left outline-none active:cursor-grabbing"
+				className="group/tile block w-full cursor-grab scroll-mt-20 scroll-mb-4 rounded-md text-left outline-none active:cursor-grabbing"
 				{...attributes}
 				{...listeners}
 			>
 				<span
 					className={cn(
-						'relative block aspect-square overflow-hidden rounded-md bg-muted ring-offset-2 ring-offset-card transition-shadow group-focus-visible/tile:ring-3 group-focus-visible/tile:ring-ring/50',
+						'relative block aspect-square overflow-hidden rounded-md bg-muted ring-offset-2 ring-offset-card transition-shadow group-focus-visible/tile:ring-3 group-focus-visible/tile:ring-foreground/70',
 						selected && 'ring-2 ring-foreground',
 						isDragging && 'opacity-80 shadow-lg'
 					)}
@@ -156,7 +179,7 @@ function Tile({
 				<span className="mt-1.5 block truncate text-xs">
 					{photo.alt || <span className="text-destructive">no alt text</span>}
 				</span>
-				<span className="block truncate text-xs text-foreground/50">
+				<span className="block truncate text-xs text-foreground/60">
 					{meta || 'no place or date'}
 				</span>
 			</button>

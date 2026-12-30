@@ -46,7 +46,7 @@ function Lead({ to, section, children }: { to: string; section?: string; childre
 			{children}
 			<ArrowRightIcon
 				aria-hidden
-				className="size-3.5 text-foreground/40 transition-transform group-hover/lead:translate-x-0.5 group-hover/lead:text-foreground/70"
+				className="size-3.5 text-foreground/60 transition-transform group-hover/lead:translate-x-0.5 group-hover/lead:text-foreground/70"
 			/>
 		</PageLink>
 	);
@@ -96,7 +96,7 @@ function AreaError({ message }: { message: string }) {
 	return (
 		<div className="flex flex-1 flex-col items-start justify-center gap-3 py-4">
 			<p className="text-foreground/60">
-				Could not load this. <span className="text-foreground/50">{message}</span>
+				Could not load this. <span className="text-foreground/60">{message}</span>
 			</p>
 			<Button variant="outline" size="sm" onClick={() => router.invalidate()}>
 				try again
@@ -118,7 +118,7 @@ export function Figure({
 	return (
 		<div className={cn('min-w-0', className)}>
 			<p className="text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
-			<p className="mt-0.5 text-sm text-foreground/50">{label}</p>
+			<p className="mt-0.5 text-sm text-foreground/60">{label}</p>
 		</div>
 	);
 }
@@ -127,7 +127,7 @@ export function Figure({
 export function Shortlist({ title, children }: { title: ReactNode; children: ReactNode }) {
 	return (
 		<div>
-			<h3 className="text-xs text-foreground/50">{title}</h3>
+			<h3 className="text-xs text-foreground/60">{title}</h3>
 			<ul className="mt-1.5 divide-y divide-foreground/5">{children}</ul>
 		</div>
 	);
@@ -156,7 +156,7 @@ export function ShortlistRow({ children, aside }: { children: ReactNode; aside: 
 	return (
 		<li className="flex items-baseline justify-between gap-4 py-2">
 			<span className="min-w-0 truncate">{children}</span>
-			<span className="shrink-0 text-foreground/50 tabular-nums">{aside}</span>
+			<span className="shrink-0 text-foreground/60 tabular-nums">{aside}</span>
 		</li>
 	);
 }
